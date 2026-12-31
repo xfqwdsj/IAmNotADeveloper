@@ -21,7 +21,7 @@ class SystemPropertyHook(
     override fun install(param: PackageReadyParam): Int {
         val prefs = module.preferences
         return PropertyBackends.backend.install(param, propertyKey, overrides) {
-            prefs.isEnabled(param.packageName, preferenceKey)
+            prefs.isEnabled(preferenceKey)
         }
     }
 
@@ -29,7 +29,7 @@ class SystemPropertyHook(
     override fun interceptor(executable: Executable, packageName: String): Hooker {
         val prefs = module.preferences
         return PropertyBackends.backend.interceptor(executable, propertyKey, overrides) {
-            prefs.isEnabled(packageName, preferenceKey)
+            prefs.isEnabled(preferenceKey)
         }
     }
 

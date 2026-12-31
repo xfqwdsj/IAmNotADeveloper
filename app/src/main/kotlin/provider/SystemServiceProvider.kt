@@ -6,8 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ProviderInfo
 import android.os.IBinder
 import android.os.Process
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+import android.os.SystemClock
 import top.ltfan.notdeveloper.BuildConfig
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.log.invalidPackage
@@ -33,7 +32,6 @@ class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() 
          * Builds and returns the [ContentProviderHolder] that the system server should hand to the
          * module app for [authority], or `null` when the caller must not receive it.
          */
-        @OptIn(ExperimentalTime::class)
         fun patch(
             provider: ContentProvider,
             ams: Any,
@@ -86,93 +84,47 @@ class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() 
             val iContentProvider = Reflect.callMethod(provider, "getIContentProvider")
             Reflect.setObjectField(record, "provider", iContentProvider)
 
-            var processRecord: Any? = null
-
-            try {
-                processRecord = Reflect.callMethod(ams, "getRecordForAppLOSP", caller)
-            } catch (e: Throwable) {
-                Log.w("getRecordForAppLOSP method not found", e)
-            }
-
-            if (processRecord == null) {
+            val getProcessRecord =
+                Reflect.bindMethod(ams, "getRecordForAppLOSP", caller)
+                    ?: Reflect.bindMethod(ams, "getRecordForAppLocked", caller)
+            val processRecord =
                 try {
-                    processRecord = Reflect.callMethod(ams, "getRecordForAppLocked", caller)
-                } catch (e: Throwable) {
-                    Log.w("getRecordForAppLocked method not found", e)
+                    getProcessRecord?.invoke()
+                } catch (e: ReflectiveOperationException) {
+                    Log.w("Failed to query process record for SystemServiceProvider", e)
+                    return null
                 }
-            }
-
             if (processRecord == null) {
                 Log.e("Failed to get process record for SystemServiceProvider")
                 return null
             }
 
-            val startTimeMs = Clock.System.now().toEpochMilliseconds()
-            val processList = Reflect.getObjectField(ams, "mProcessList")
-
-            var connection: Any? = null
-
-            try {
-                // ContentProviderHelper.incProviderCountLocked with userId (Android 15+).
-                connection =
-                    Reflect.callMethod(
-                        helper,
-                        "incProviderCountLocked",
-                        processRecord,
-                        record,
-                        null,
-                        callingUid,
-                        callingPackage,
-                        null,
-                        stable,
-                        true,
-                        startTimeMs,
-                        processList,
-                        userId,
-                    )
-            } catch (e: Throwable) {
-                Log.w("Failed to get provider connection (1)", e)
+            val method = "incProviderCountLocked"
+            val helperCall = if (helper !== ams) {
+                val args = arrayOf(
+                    processRecord, record, null, callingUid, callingPackage, null, stable,
+                    true, SystemClock.uptimeMillis(), Reflect.getObjectField(ams, "mProcessList"),
+                )
+                // AOSP Android 12 and newer include expectedUserId.
+                Reflect.bindMethod(helper, method, *args, userId)
+                    ?: Reflect.bindMethod(helper, method, *args)
+            } else {
+                null
             }
 
-            if (connection == null) {
+            val connect = helperCall
+                // AOSP Android 10–11, then Android 9.
+                ?: Reflect.bindMethod(
+                    ams, method, processRecord, record, null, callingUid, callingPackage, null, stable,
+                )
+                ?: Reflect.bindMethod(ams, method, processRecord, record, null, stable)
+            val connection =
                 try {
-                    // ContentProviderHelper.incProviderCountLocked without userId.
-                    connection =
-                        Reflect.callMethod(
-                            helper,
-                            "incProviderCountLocked",
-                            processRecord,
-                            record,
-                            null,
-                            callingUid,
-                            callingPackage,
-                            null,
-                            stable,
-                            true,
-                            startTimeMs,
-                            processList,
-                        )
-                } catch (e: Throwable) {
-                    Log.w("Failed to get provider connection (2)", e)
+                    connect?.invoke()
+                } catch (e: ReflectiveOperationException) {
+                    Log.w("Failed to open provider connection for SystemServiceProvider", e)
+                    return null
                 }
-            }
-
-            if (connection == null) {
-                try {
-                    // ActivityManagerService.incProviderCountLocked (legacy).
-                    connection =
-                        Reflect.callMethod(
-                            ams,
-                            "incProviderCountLocked",
-                            processRecord,
-                            record,
-                            null,
-                            stable,
-                        )
-                } catch (e: Throwable) {
-                    Log.w("Failed to get provider connection (3)", e)
-                }
-            }
 
             if (connection == null) {
                 Log.e("Failed to get connection for SystemServiceProvider")
@@ -181,9 +133,11 @@ class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() 
 
             Log.d("Got connection for SystemServiceProvider")
 
-            return Reflect.callMethod(record, "newHolder", connection, false).also {
-                Log.d("Returning SystemServiceProvider holder for $callingPackage")
-            }
+            val newHolder =
+                Reflect.bindMethod(record, "newHolder", connection, false)
+                    ?: Reflect.bindMethod(record, "newHolder", connection)
+                    ?: error("No supported ContentProviderRecord.newHolder signature")
+            return newHolder().also { Log.d("Returning SystemServiceProvider holder for $callingPackage") }
         }
     }
 }

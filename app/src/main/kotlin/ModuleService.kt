@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
+import top.ltfan.notdeveloper.service.ScopeController
 import top.ltfan.notdeveloper.xposed.Log
 import top.ltfan.notdeveloper.xposed.RemotePreferencesGroup
 
@@ -23,8 +24,8 @@ object ModuleService : XposedServiceHelper.OnServiceListener {
         private set
 
     /**
-     * Remote preferences shared with the hooked packages, or `null` while the framework delivers
-     * none.
+     * Remote preferences read only by the process-property hooks, or `null` while the framework
+     * delivers none.
      */
     var preferences: SharedPreferences? by mutableStateOf(null)
         private set
@@ -35,20 +36,27 @@ object ModuleService : XposedServiceHelper.OnServiceListener {
 
     override fun onServiceBind(service: XposedService) {
         this.service = service
+        ScopeController.sync(ScopeController.frameworkScope)
         preferences =
             try {
                 service.getRemotePreferences(RemotePreferencesGroup)
             } catch (e: Exception) {
-                // Every hook uses its default while the framework delivers no remote preferences.
+                // The property backend uses its default while the framework delivers no remote
+                // preferences.
                 Log.Android.e("remote preferences are unavailable", e)
                 null
             }
+    }
+
+    fun invalidatePropertyPreferences(instance: SharedPreferences) {
+        if (preferences === instance) preferences = null
     }
 
     override fun onServiceDied(service: XposedService) {
         if (this.service === service) {
             this.service = null
             preferences = null
+            ScopeController.sync(emptySet())
         }
     }
 }

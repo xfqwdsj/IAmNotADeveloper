@@ -1,5 +1,7 @@
 package top.ltfan.notdeveloper.util
 
+import android.annotation.SuppressLint
+import android.app.Application
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -12,12 +14,27 @@ object Reflect {
     fun findClass(name: String, classLoader: ClassLoader): Class<*> =
         Class.forName(name, false, classLoader)
 
-    fun currentApplication(): android.app.Application =
+    @SuppressLint("PrivateApi")
+    fun currentApplication(): Application =
         Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null)
-            as android.app.Application
+            as Application
 
-    fun callMethod(obj: Any, name: String, vararg args: Any?): Any? =
-        lookup(obj.javaClass, name, args).invoke(obj, *args)
+    fun callMethod(obj: Any, name: String, vararg args: Any?): Any? {
+        val call =
+            bindMethod(obj, name, *args)
+                ?: error("Method $name(${args.size} args) not found on ${obj.javaClass.name}")
+        return call()
+    }
+
+    /** Resolves one signature without invoking it, so callers can fall back on lookup failure. */
+    fun bindMethod(obj: Any, name: String, vararg args: Any?): (() -> Any?)? {
+        val method =
+            candidates(obj.javaClass, name)
+                .firstOrNull { it.parameterCount == args.size && it.parameterTypes.matches(args) }
+                ?.apply { isAccessible = true }
+                ?: return null
+        return { method.invoke(obj, *args) }
+    }
 
     fun callStaticMethod(clazz: Class<*>, name: String, vararg args: Any?): Any? =
         lookupStatic(clazz, name, args).invoke(null, *args)
@@ -38,13 +55,6 @@ object Reflect {
         }
         yieldAll(clazz.methods.filter { it.name == name })
     }
-
-    private fun lookup(clazz: Class<*>, name: String, args: Array<out Any?>): Method =
-        candidates(clazz, name)
-            .filter { it.parameterCount == args.size }
-            .firstOrNull { method -> method.parameterTypes.matches(args) }
-            ?.apply { isAccessible = true }
-            ?: error("Method $name(${args.size} args) not found on ${clazz.name}")
 
     private fun lookupStatic(clazz: Class<*>, name: String, args: Array<out Any?>): Method =
         candidates(clazz, name)
@@ -76,19 +86,19 @@ object Reflect {
     private fun Array<Class<*>>.matches(args: Array<out Any?>): Boolean = indices.all { index ->
         val type = this[index]
         val arg = args[index]
-        arg == null || type.isInstance(arg) || type.boxed() == arg.javaClass
+        if (arg == null) !type.isPrimitive else type.isInstance(arg) || type.boxed() == arg.javaClass
     }
 
     private fun Class<*>.boxed(): Class<*> =
         when (this) {
-            java.lang.Boolean.TYPE -> java.lang.Boolean::class.java
-            java.lang.Byte.TYPE -> java.lang.Byte::class.java
-            java.lang.Character.TYPE -> java.lang.Character::class.java
-            java.lang.Short.TYPE -> java.lang.Short::class.java
-            java.lang.Integer.TYPE -> java.lang.Integer::class.java
-            java.lang.Long.TYPE -> java.lang.Long::class.java
-            java.lang.Float.TYPE -> java.lang.Float::class.java
-            java.lang.Double.TYPE -> java.lang.Double::class.java
+            Boolean::class.javaPrimitiveType -> Boolean::class.javaObjectType
+            Byte::class.javaPrimitiveType -> Byte::class.javaObjectType
+            Char::class.javaPrimitiveType -> Char::class.javaObjectType
+            Short::class.javaPrimitiveType -> Short::class.javaObjectType
+            Int::class.javaPrimitiveType -> Int::class.javaObjectType
+            Long::class.javaPrimitiveType -> Long::class.javaObjectType
+            Float::class.javaPrimitiveType -> Float::class.javaObjectType
+            Double::class.javaPrimitiveType -> Double::class.javaObjectType
             else -> this
         }
 }

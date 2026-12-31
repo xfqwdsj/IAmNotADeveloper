@@ -8,6 +8,7 @@ import kotlin.reflect.full.declaredFunctions
 import kotlin.reflect.full.staticFunctions
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.data.wrapped
+import top.ltfan.notdeveloper.database.PackageInfo as DatabasePackageInfo
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
 
@@ -21,7 +22,7 @@ val isMiui: Boolean
     }
 
 context(viewModel: AppViewModel)
-fun getPackageInfo(databaseInfo: top.ltfan.notdeveloper.database.PackageInfo): PackageInfoWrapper? {
+fun getPackageInfo(databaseInfo: DatabasePackageInfo): PackageInfoWrapper? {
     val packageManager = viewModel.application.packageManager
     return try {
         packageManager.getPackageInfo(databaseInfo.packageName, 0).wrapped()
@@ -32,7 +33,7 @@ fun getPackageInfo(databaseInfo: top.ltfan.notdeveloper.database.PackageInfo): P
 }
 
 context(viewModel: AppViewModel)
-fun List<top.ltfan.notdeveloper.database.PackageInfo>.toAndroid() = mapNotNull {
+fun List<DatabasePackageInfo>.toAndroid() = mapNotNull {
     getPackageInfo(it)
 }
     .toSet()

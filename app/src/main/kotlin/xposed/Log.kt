@@ -1,5 +1,6 @@
 package top.ltfan.notdeveloper.xposed
 
+import android.util.Log as AndroidLog
 import io.github.libxposed.api.XposedModule
 import top.ltfan.notdeveloper.BuildConfig
 
@@ -7,23 +8,23 @@ const val LogTag = "NotDeveloper"
 
 interface Logger {
     fun v(message: String, throwable: Throwable? = null) {
-        android.util.Log.v(LogTag, message, throwable)
+        AndroidLog.v(LogTag, message, throwable)
     }
 
     fun d(message: String, throwable: Throwable? = null) {
-        android.util.Log.d(LogTag, message, throwable)
+        AndroidLog.d(LogTag, message, throwable)
     }
 
     fun i(message: String, throwable: Throwable? = null) {
-        android.util.Log.i(LogTag, message, throwable)
+        AndroidLog.i(LogTag, message, throwable)
     }
 
     fun w(message: String, throwable: Throwable? = null) {
-        android.util.Log.w(LogTag, message, throwable)
+        AndroidLog.w(LogTag, message, throwable)
     }
 
     fun e(message: String, throwable: Throwable? = null) {
-        android.util.Log.e(LogTag, message, throwable)
+        AndroidLog.e(LogTag, message, throwable)
     }
 
     val debug
@@ -33,27 +34,27 @@ interface Logger {
 interface XposedLogger {
     context(module: XposedModule)
     fun v(message: String, throwable: Throwable? = null) {
-        module.log(android.util.Log.VERBOSE, LogTag, message, throwable)
+        module.log(AndroidLog.VERBOSE, LogTag, message, throwable)
     }
 
     context(module: XposedModule)
     fun d(message: String, throwable: Throwable? = null) {
-        module.log(android.util.Log.DEBUG, LogTag, message, throwable)
+        module.log(AndroidLog.DEBUG, LogTag, message, throwable)
     }
 
     context(module: XposedModule)
     fun i(message: String, throwable: Throwable? = null) {
-        module.log(android.util.Log.INFO, LogTag, message, throwable)
+        module.log(AndroidLog.INFO, LogTag, message, throwable)
     }
 
     context(module: XposedModule)
     fun w(message: String, throwable: Throwable? = null) {
-        module.log(android.util.Log.WARN, LogTag, message, throwable)
+        module.log(AndroidLog.WARN, LogTag, message, throwable)
     }
 
     context(module: XposedModule)
     fun e(message: String, throwable: Throwable? = null) {
-        module.log(android.util.Log.ERROR, LogTag, message, throwable)
+        module.log(AndroidLog.ERROR, LogTag, message, throwable)
     }
 }
 

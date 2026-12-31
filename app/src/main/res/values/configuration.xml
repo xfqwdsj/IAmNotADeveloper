@@ -1,0 +1,11 @@
+<resources>
+    <string name="configuration_java_only">Customize settings for this app and Android user. Tap to cycle: inherit → hide → do not hide. Per-app system property overrides are not supported.</string>
+    <string name="configuration_forced">Global settings are enforced. Your app overrides are preserved and will apply when enforcement is turned off.</string>
+    <string name="configuration_inherit">Inherit default (%1$s)</string>
+    <string name="configuration_on">Hide</string>
+    <string name="configuration_off">Do not hide</string>
+    <string name="configuration_defaults">Settings inherit global defaults unless overridden for an app. Property switches apply to apps in module scope and do not cover native reads.</string>
+    <string name="configuration_system_core">Core system UIDs keep real settings so system components can control the device. App overrides are unavailable for this UID.</string>
+    <string name="configuration_save_failed">Save failed. Please try again.</string>
+    <string name="configuration_properties_unavailable">Connect the module framework to edit property switches.</string>
+</resources>

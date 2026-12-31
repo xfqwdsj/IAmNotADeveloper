@@ -3,8 +3,10 @@ package top.ltfan.notdeveloper.xposed
 import android.content.SharedPreferences
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
-import top.ltfan.notdeveloper.detection.DetectionCategory
+import top.ltfan.notdeveloper.detection.DetectionMethod
+import top.ltfan.notdeveloper.xposed.hook.SettingsHook
 import top.ltfan.notdeveloper.xposed.hook.hook
+import top.ltfan.notdeveloper.xposed.hook.installSettingsCacheCompatibility
 import top.ltfan.notdeveloper.xposed.hook.installSystemHooks
 
 /**
@@ -16,9 +18,9 @@ import top.ltfan.notdeveloper.xposed.hook.installSystemHooks
  */
 class Module : XposedModule() {
     /**
-     * Remote preferences shared with the module app; the framework keeps this instance in sync with
-     * what the module app writes. A `null` value means the framework delivers no remote
-     * preferences, which keeps every hook enabled.
+     * Property preferences shared with the module app; the framework keeps this instance in sync
+     * with what the module app writes. A `null` value means the framework delivers no remote
+     * preferences, which keeps the property hooks enabled. SettingsProvider uses the database.
      */
     internal val preferences: SharedPreferences? by lazy {
         try {
@@ -45,15 +47,19 @@ class Module : XposedModule() {
     }
 
     override fun onPackageReady(param: XposedModuleInterface.PackageReadyParam) {
-        if (
-            param.packageName.startsWith("android") || param.packageName.startsWith("com.android")
-        ) {
-            return
-        }
-
-        Log.d("processing package ${param.packageName}")
-
-        DetectionCategory.allMethods.forEach { method ->
+        val methods =
+            if (param.packageName == SettingsHook.SETTINGS_PROVIDER_PACKAGE) {
+                installSettingsCacheCompatibility(param)
+                DetectionMethod.SettingsMethod.all
+            } else {
+                if (
+                    param.packageName.startsWith("android") ||
+                        param.packageName.startsWith("com.android")
+                )
+                    return
+                DetectionMethod.SystemPropertiesMethod.all
+            }
+        methods.forEach { method ->
             val hook = method.hook
             try {
                 val installed = hook.install(param)

@@ -1,26 +1,29 @@
 [versions]
-kotlin = "2.4.21"
-kotlinx-serialization = "1.12.0"
-ksp = "2.3.12"
-agp = "9.5.0-alpha10"
-lifecycle = "2.11.0"
-lifecycle-viewmodelNav3 = "2.11.0"
+kotlin = "2.5.0"
+kotlinx-serialization = "1.13.0"
+ksp = "2.3.16"
+agp = "9.5.3"
+lifecycle = "2.11.1"
+lifecycle-viewmodelNav3 = "2.11.1"
 splashscreen = "1.2.0"
-activity = "1.13.0"
-compose = "2026.09.00"
-navigation = "1.2.0"
+activity = "1.13.1"
+compose = "2026.12.00"
+navigation = "1.2.2"
 compose-adaptive = "1.3.0"
-m3x = "0.1.0-alpha01"
-coil = "3.6.3"
+m3x = "0.1.0-alpha03"
+coil = "3.7.0"
 room = "2.8.5"
-datastore = "1.2.1"
+datastore = "1.3.0"
 preference = "1.2.1"
-kaidl = "0.2.0"
+kaidl = "0.2.1"
 libxposed = "102.0.0"
 
-spotless = "8.10.4"
+spotless = "8.12.0"
+sqlite-jdbc = "3.55.0.0"
 
 [libraries]
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 kotlinx-serialization-cbor = { module = "org.jetbrains.kotlinx:kotlinx-serialization-cbor", version.ref = "kotlinx-serialization" }
 lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
@@ -38,16 +41,17 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-animation = { module = "androidx.compose.animation:animation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive-navigation3", version.ref = "compose-adaptive" }
-m3x-material-bundle = { module = "top.ltfan.m3x:material-bundle", version.ref = "m3x" }
-m3x-settingsPage-core = { module = "top.ltfan.m3x:settings-page-core", version.ref = "m3x" }
-m3x-settingsPage-processor = { module = "top.ltfan.m3x:settings-page-processor", version.ref = "m3x" }
-m3x-datastore-compose = { module = "top.ltfan.m3x:datastore-compose", version.ref = "m3x" }
-m3x-settingsPage-material = { module = "top.ltfan.m3x:settings-page-material", version.ref = "m3x" }
-m3x-settingsPage-datastore = { module = "top.ltfan.m3x:settings-page-datastore", version.ref = "m3x" }
-m3x-runtime = { module = "top.ltfan.m3x:runtime", version.ref = "m3x" }
-m3x-resource-compose = { module = "top.ltfan.m3x:resource-compose", version.ref = "m3x" }
-m3x-datastore-core = { module = "top.ltfan.m3x:datastore-core", version.ref = "m3x" }
-m3x-datastore-processor = { module = "top.ltfan.m3x:datastore-processor", version.ref = "m3x" }
+m3x-bom = { module = "top.ltfan.m3x:m3x-bom", version.ref = "m3x" }
+m3x-material-bundle = { module = "top.ltfan.m3x:material-bundle" }
+m3x-settingsPage-core = { module = "top.ltfan.m3x:settings-page-core" }
+m3x-settingsPage-processor = { module = "top.ltfan.m3x:settings-page-processor" }
+m3x-datastore-compose = { module = "top.ltfan.m3x:datastore-compose" }
+m3x-settingsPage-material = { module = "top.ltfan.m3x:settings-page-material" }
+m3x-settingsPage-datastore = { module = "top.ltfan.m3x:settings-page-datastore" }
+m3x-runtime = { module = "top.ltfan.m3x:runtime" }
+m3x-resource-compose = { module = "top.ltfan.m3x:resource-compose" }
+m3x-datastore-core = { module = "top.ltfan.m3x:datastore-core" }
+m3x-datastore-processor = { module = "top.ltfan.m3x:datastore-processor" }
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

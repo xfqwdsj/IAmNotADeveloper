@@ -56,9 +56,9 @@
     <string name="status_entry_service_description">Service status determines whether system-level hiding can function. If the service is abnormal, system-level hiding will not work. Select System Framework in LSPosed and reboot to start the service.</string>
 
     <!-- Preferences status -->
-    <string name="status_entry_prefs_y">Preferences ready</string>
-    <string name="status_entry_prefs_n">Preferences not working</string>
-    <string name="status_entry_prefs_description">The state of Preferences determines whether the module\'s settings can be saved. Normally, proper usage of LSPosed won\'t cause this state to be abnormal. If the state is abnormal, all module features will be enabled by default.</string>
+    <string name="status_entry_prefs_y">Configuration loaded</string>
+    <string name="status_entry_prefs_n">Configuration unavailable</string>
+    <string name="status_entry_prefs_description">SettingsProvider reads the module database over Binder. Property preferences are a separate mechanism.</string>
 
     <!-- Descriptions -->
     <string name="description_changes_application">All changes will take effect immediately</string>
@@ -76,8 +76,8 @@
 
     <!-- Overview -->
     <string name="label_nav_overview">Overview</string>
-    <string name="toggle_overview_use_global_preferences">Use global preferences</string>
-    <string name="description_overview_use_global_preferences">If enabled, the module will use global preferences for all apps. If disabled, each app can have its own preferences.</string>
+    <string name="toggle_overview_use_global_preferences">Enforce global settings</string>
+    <string name="description_overview_use_global_preferences">Ignore app overrides while enabled. Overrides are preserved; apps without overrides always inherit global defaults.</string>
 
     <!-- Apps -->
     <string name="label_nav_apps">Apps</string>

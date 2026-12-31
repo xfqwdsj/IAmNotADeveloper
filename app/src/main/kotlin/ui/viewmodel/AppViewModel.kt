@@ -9,10 +9,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.core.content.edit
 import androidx.lifecycle.viewModelScope
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,46 +22,41 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import top.ltfan.m3x.settingspage.SettingsStoreDescriber
 import top.ltfan.notdeveloper.BuildConfig
-import top.ltfan.notdeveloper.ModuleService
 import top.ltfan.notdeveloper.application.NotDevApplication
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.data.UserInfo
 import top.ltfan.notdeveloper.data.wrapped
 import top.ltfan.notdeveloper.datastore.AppFilter
 import top.ltfan.notdeveloper.datastore.AppListSettingsStore
-import top.ltfan.notdeveloper.datastore.GlobalPreferencesStore
 import top.ltfan.notdeveloper.datastore.filtered
 import top.ltfan.notdeveloper.datastore.selectedUser
 import top.ltfan.notdeveloper.datastore.sort
-import top.ltfan.notdeveloper.datastore.useGlobalPreferences
 import top.ltfan.notdeveloper.detection.DetectionCategory
 import top.ltfan.notdeveloper.detection.DetectionMethod
 import top.ltfan.notdeveloper.log.Log
+import top.ltfan.notdeveloper.service.LocalSystemService
 import top.ltfan.notdeveloper.service.ScopeController
 import top.ltfan.notdeveloper.service.SystemServiceClient
-import top.ltfan.notdeveloper.service.systemService
+import top.ltfan.notdeveloper.service.remoteSystemService
 import top.ltfan.notdeveloper.settings.UiSettingsModelStore
 import top.ltfan.notdeveloper.settings.blur
 import top.ltfan.notdeveloper.settings.progressive
 import top.ltfan.notdeveloper.settings.settingsDescriber
 import top.ltfan.notdeveloper.settings.smoothRoundedCorners
-import top.ltfan.notdeveloper.ui.page.Apps
 import top.ltfan.notdeveloper.ui.page.Apps.processed
 import top.ltfan.notdeveloper.ui.page.Main
 import top.ltfan.notdeveloper.ui.page.Overview
 import top.ltfan.notdeveloper.ui.page.Page
 import top.ltfan.notdeveloper.util.getUserId
-import top.ltfan.notdeveloper.util.toAndroid
-import top.ltfan.notdeveloper.xposed.statusIsPreferencesReady
 
 class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>(app) {
     private val stores = app.storeHost
     private val appListSettingsStore = stores.mutable(AppListSettingsStore)
     private val uiSettingsStore = stores.mutable(UiSettingsModelStore)
-    private val globalPreferencesStore = stores.mutable(GlobalPreferencesStore)
 
     /** `true` when every persisted store has read its first value. */
     var storesReady by mutableStateOf(false)
@@ -72,7 +67,6 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
             withTimeoutOrNull(StoreReadyTimeout) {
                 appListSettingsStore.awaitInitialized()
                 uiSettingsStore.awaitInitialized()
-                globalPreferencesStore.awaitInitialized()
             }
             storesReady = true
         }
@@ -87,55 +81,8 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
     var smoothRoundedCorners by uiSettingsStore.smoothRoundedCorners
     var progressive by uiSettingsStore.progressive
 
-    /**
-     * Latest global detection states, mirrored into the framework remote preferences so the hooked
-     * packages read the same values.
-     */
-    private val globalDetectionStates = mutableMapOf<String, Boolean>()
-
-    /**
-     * Latest per-package detection states, keyed by `"package|method"`, also mirrored into the
-     * remote preferences.
-     */
-    private val perAppDetectionStates = mutableMapOf<String, Boolean>()
-
-    init {
-        val dao = application.database.dao()
-        DetectionCategory.allMethods.forEach { method ->
-            viewModelScope.launch {
-                dao.isGlobalDetectionEnabledFlow(method.name).collect { enabled ->
-                    globalDetectionStates[method.name] = enabled
-                    writeRemotePreferences()
-                }
-            }
-        }
-        viewModelScope.launch {
-            dao.getAllDetectionsFlow().collect { detections ->
-                perAppDetectionStates.clear()
-                detections.forEach { detection ->
-                    perAppDetectionStates["${detection.packageName}|${detection.methodName}"] =
-                        detection.enabled
-                }
-                writeRemotePreferences()
-            }
-        }
-        viewModelScope.launch {
-            snapshotFlow { ModuleService.preferences }.collect { writeRemotePreferences() }
-        }
-    }
-
-    private fun writeRemotePreferences() {
-        val preferences = ModuleService.preferences ?: return
-        preferences.edit {
-            globalDetectionStates.forEach { (key, value) -> putBoolean(key, value) }
-            perAppDetectionStates.forEach { (key, value) -> putBoolean(key, value) }
-        }
-    }
-
-    val showNavBar: Boolean
-        inline get() {
-            return (currentPage != Apps || currentConfiguringPackageInfo == null)
-        }
+    val configuration = application.configuration
+    val propertyConfiguration = application.propertyConfiguration
 
     val backStack = mutableStateListOf<Page>(Overview)
     val currentPage
@@ -172,10 +119,52 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
         backStack.removeRange(existingIndex, nextMainIndex)
     }
 
-    var useGlobalPreferences by globalPreferencesStore.useGlobalPreferences
+    var forceGlobalSettings by mutableStateOf(false)
+        private set
 
-    var isPreferencesReady by mutableStateOf(false)
-    var service: SystemServiceClient? by mutableStateOf(null)
+    init {
+        viewModelScope.launch {
+            configuration.forceGlobal.collect {
+                forceGlobalSettings = it
+                isConfigurationReady = true
+            }
+        }
+    }
+
+    var isSavingConfiguration by mutableStateOf(false)
+        private set
+
+    var configurationSaveFailed by mutableStateOf(false)
+        private set
+
+    fun enforceGlobalSettings(value: Boolean) {
+        if (isSavingConfiguration) return
+        isSavingConfiguration = true
+        configurationSaveFailed = false
+        viewModelScope.launch {
+            try {
+                configuration.setForceGlobal(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                configurationSaveFailed = true
+                Log.Android.e("Failed to save global configuration policy", e)
+            } finally {
+                isSavingConfiguration = false
+            }
+        }
+    }
+
+    var isConfigurationReady by mutableStateOf(false)
+        private set
+
+    private var remoteService: SystemServiceClient? by mutableStateOf(null)
+    private val localService = LocalSystemService(app)
+    private val service: SystemServiceClient
+        get() = remoteService ?: localService
+
+    val isSystemServiceConnected: Boolean
+        get() = remoteService != null
 
     val myPackageInfo =
         application.packageManager.getPackageInfo(BuildConfig.APPLICATION_ID, 0).wrapped()
@@ -234,13 +223,12 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
             }
             .shareIn(viewModelScope, started = SharingStarted.Eagerly, replay = 1)
 
-    fun queryAppList(userInfo: UserInfo = selectedUser): Set<PackageInfoWrapper> {
+    suspend fun queryAppList(userInfo: UserInfo = selectedUser): Set<PackageInfoWrapper> {
         _isAppListUpdating = true
         val list =
-            service
-                ?.queryApps(userInfo.id)
-                ?.ifEmpty { null }
-                ?.toSet()
+            withContext(Dispatchers.IO) {
+                    service.queryApps(userInfo.id).ifEmpty { null }?.toSet()
+                }
                 .also {
                     if (it == null) {
                         _isAppListError = true
@@ -276,16 +264,18 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
                 appSortMethodFlow,
                 appFilteredMethodsFlow,
             ) { appList, databaseList, sortMethod, filteredMethods ->
-                val filters = filteredMethods.subtract(AppFilter.groupingEntries)
-                ((if (AppFilter.Configured !in filteredMethods) {
-                        databaseList.asSequence().processed(sortMethod, filters)
-                    } else emptyList()) to
-                        (if (AppFilter.Unconfigured !in filteredMethods) {
-                            appList
-                                .subtract(databaseList)
-                                .asSequence()
-                                .processed(sortMethod, filters)
-                        } else emptyList()))
+                withContext(Dispatchers.IO) {
+                        val filters = filteredMethods.subtract(AppFilter.groupingEntries)
+                        ((if (AppFilter.Configured !in filteredMethods) {
+                            databaseList.asSequence().processed(sortMethod, filters)
+                        } else emptyList()) to
+                            (if (AppFilter.Unconfigured !in filteredMethods) {
+                                appList
+                                    .subtract(databaseList)
+                                    .asSequence()
+                                    .processed(sortMethod, filters)
+                            } else emptyList()))
+                    }
                     .also {
                         _isAppListUpdating = false
                     }
@@ -302,7 +292,7 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
         var unconfigured by remember { mutableStateOf(appLists.value.second) }
 
         LaunchedEffect(Unit) {
-            appLists.collect { (c, u) ->
+            appLists.collect { [c, u] ->
                 configured = c
                 unconfigured = u
             }
@@ -325,29 +315,7 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
         }
     }
 
-    fun afterGlobalDetectionChange(method: DetectionMethod) {
-        when (method) {
-            is DetectionMethod.SettingsMethod -> {
-                val service = service
-                if (service == null) {
-                    Log.Android.w(
-                        "Service not connected, cannot notifySettingChange settings changes",
-                    )
-                    return
-                }
-
-                try {
-                    service.notifySettingChange(method)
-                } catch (e: Throwable) {
-                    Log.Android.e("Failed to notifySettingChange setting change", e)
-                } finally {
-                    test(method)
-                }
-            }
-
-            is DetectionMethod.SystemPropertiesMethod -> test(method)
-        }
-    }
+    fun afterGlobalDetectionChange(method: DetectionMethod) = test(method)
 
     fun afterGlobalDetectionTest(method: DetectionMethod, result: Boolean) {
         Log.v("Global detection ${method.name} test result: $result")
@@ -355,26 +323,22 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
 
     context(context: Context)
     fun onResume() {
-        isPreferencesReady = context.statusIsPreferencesReady
         connectService()
         test()
     }
 
     context(context: Context)
     fun connectService() {
-        if (service == null) {
-            service = context.systemService
-        }
-        ScopeController.sync(setOf("system"))
+        remoteService = context.remoteSystemService
+        ScopeController.sync(ScopeController.frameworkScope)
         updateUsers()
         updateAppList()
     }
 
     fun queryUsers() =
-        service?.queryUsers()
-            ?: listOf(
-                UserInfo.current.copy(id = myPackageInfo.info.getUserId()),
-            )
+        service.queryUsers().ifEmpty {
+            listOf(UserInfo.current.copy(id = myPackageInfo.info.getUserId()))
+        }
 
     fun updateUsers() {
         _users = queryUsers()
@@ -392,7 +356,11 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
                     it.getPackageInfoFlow()
                 }
             }
-            .map { service?.queryApps(it)?.toSet() ?: it.toAndroid() }
+            .map { packages ->
+                withContext(Dispatchers.IO) {
+                    service.queryApps(packages).toSet()
+                }
+            }
 }
 
 private val StoreReadyTimeout = 2.seconds

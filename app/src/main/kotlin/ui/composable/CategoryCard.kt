@@ -1,12 +1,10 @@
 package top.ltfan.notdeveloper.ui.composable
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
-import top.ltfan.m3x.compose.material3.CardColorsLowest
-import top.ltfan.m3x.material.CardLazyGroup
-import top.ltfan.m3x.material.cards
-import top.ltfan.m3x.material.header
-import top.ltfan.m3x.material.items
+import top.ltfan.m3x.material.segmentedListGroup
 import top.ltfan.notdeveloper.detection.DetectionCategory
 import top.ltfan.notdeveloper.detection.DetectionMethod
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
@@ -18,42 +16,25 @@ fun GroupedLazyListScope.categoryCards(
     afterTest: (DetectionMethod, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    cards(
-        groups = groups,
-        colors = { CardColorsLowest },
-    ) {
-        categoryCard(
-            category = it,
-            afterChange = afterChange,
-            afterTest = afterTest,
-            modifier = modifier,
-        )
-    }
-}
-
-context(viewModel: AppViewModel)
-fun CardLazyGroup.categoryCard(
-    category: DetectionCategory,
-    afterChange: (DetectionMethod) -> Unit,
-    afterTest: (DetectionMethod, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    header(
-        textRes = category.labelResId,
-        modifier = modifier,
-    )
-
-    items(
-        items = category.methods,
-        key = { it.toString() },
-        contentType = { "detection-method" },
-        modifier = { modifier },
-    ) { method ->
-        DetectionItem(
-            method = method,
-            afterChange = afterChange,
-            afterTest = afterTest,
-            testTrigger = viewModel.globalDetectionTestTrigger,
-        )
+    groups.forEach { category ->
+        segmentedListGroup {
+            header(modifier = { modifier }) {
+                Text(stringResource(category.labelResId))
+            }
+            items(
+                items = category.methods,
+                key = { it.toString() },
+                contentType = { "detection-method" },
+            ) { method, shapes ->
+                DetectionItem(
+                    method = method,
+                    afterChange = afterChange,
+                    afterTest = afterTest,
+                    testTrigger = viewModel.globalDetectionTestTrigger,
+                    modifier = modifier,
+                    shapes = shapes,
+                )
+            }
+        }
     }
 }

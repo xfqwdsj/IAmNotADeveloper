@@ -1,14 +1,17 @@
 package top.ltfan.notdeveloper.ui.composable
 
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import top.ltfan.m3x.material.Switch
+import top.ltfan.notdeveloper.ui.theme.groupedListItemColors
 
 @Composable
 fun PreferenceItem(
@@ -20,27 +23,25 @@ fun PreferenceItem(
     overlineContent: @Composable (() -> Unit)? = null,
     supportingContent: @Composable (() -> Unit)? = null,
     leadingContent: @Composable (() -> Unit)? = null,
-    colors: ListItemColors = ListItemDefaults.colors(),
-    tonalElevation: Dp = ListItemDefaults.Elevation,
-    shadowElevation: Dp = ListItemDefaults.Elevation,
+    shapes: ListItemShapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
 ) {
-    ListItem(
-        headlineContent = headlineContent,
+    SegmentedListItem(
+        onClick = { onValueChange(!value) },
+        colors = groupedListItemColors(),
+        enabled = enabled,
         modifier =
-            modifier.toggleable(
-                value = value,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onValueChange,
-            ),
+            modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(value)
+            },
+        shapes = shapes,
         overlineContent = overlineContent,
         supportingContent = supportingContent,
         leadingContent = leadingContent,
         trailingContent = {
             Switch(checked = value, onCheckedChange = null, enabled = enabled)
         },
-        colors = colors,
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-    )
+    ) {
+        headlineContent()
+    }
 }

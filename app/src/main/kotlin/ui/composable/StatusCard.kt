@@ -48,11 +48,11 @@ import top.ltfan.notdeveloper.xposed.statusIsModuleActivated
 fun StatusCard(
     modifier: Modifier = Modifier,
     isModuleActivated: Boolean = statusIsModuleActivated,
-    isPreferencesReady: Boolean,
+    isConfigurationReady: Boolean,
     isServiceConnected: Boolean,
 ) {
-    val status = Status.from(isModuleActivated, isPreferencesReady, isServiceConnected)
-    val statusList = listOf(isModuleActivated, isPreferencesReady, isServiceConnected)
+    val status = Status.from(isModuleActivated, isConfigurationReady, isServiceConnected)
+    val statusList = listOf(isModuleActivated, isConfigurationReady, isServiceConnected)
 
     var expanded by remember { mutableStateOf(false) }
 
@@ -89,8 +89,9 @@ fun StatusCard(
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 AnimatedVisibilityWithBlur(
-                    visible = isPreferencesReady,
-                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    visible = isConfigurationReady,
+                    enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     enter = expandVertically(clip = false),
                     exit = shrinkVertically(clip = false),
                 ) {
@@ -107,7 +108,8 @@ fun StatusCard(
                 }
                 AnimatedVisibilityWithBlur(
                     visible = status != Status.Normal,
-                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     enter = expandVertically(clip = false),
                     exit = shrinkVertically(clip = false),
                 ) {
@@ -150,7 +152,7 @@ fun StatusCard(
                     DynamicSpacer(expanded)
                     StatusEntry(
                         expanded,
-                        working = isPreferencesReady,
+                        working = isConfigurationReady,
                         workingText = R.string.status_entry_prefs_y,
                         notWorkingText = R.string.status_entry_prefs_n,
                         descriptionText = R.string.status_entry_prefs_description,
@@ -172,6 +174,7 @@ private fun ColumnScope.DynamicSpacer(expanded: Boolean) {
     }
 }
 
+@Suppress("UnusedReceiverParameter")
 @Composable
 private fun ColumnScope.StatusEntry(
     expanded: Boolean,
@@ -182,7 +185,8 @@ private fun ColumnScope.StatusEntry(
 ) {
     AnimatedVisibilityWithBlur(
         visible = expanded && working,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         enter = expandVertically(clip = false),
         exit = shrinkVertically(clip = false),
     ) {
@@ -201,7 +205,8 @@ private fun ColumnScope.StatusEntry(
     }
     AnimatedVisibilityWithBlur(
         visible = !working,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         enter = expandVertically(clip = false),
         exit = shrinkVertically(clip = false),
     ) {
@@ -221,7 +226,8 @@ private fun ColumnScope.StatusEntry(
     }
     AnimatedVisibilityWithBlur(
         visible = expanded,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         enter = expandVertically(clip = false),
         exit = shrinkVertically(clip = false),
     ) {
@@ -246,11 +252,11 @@ enum class Status {
     companion object {
         fun from(
             isModuleActivated: Boolean,
-            isPreferencesReady: Boolean,
+            isConfigurationReady: Boolean,
             isServiceConnected: Boolean,
         ): Status {
             if (!isModuleActivated) return Error
-            if (!isPreferencesReady) return Partial
+            if (!isConfigurationReady) return Partial
             if (!isServiceConnected) return Partial
             return Normal
         }

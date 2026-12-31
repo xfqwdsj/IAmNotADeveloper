@@ -1,5 +1,7 @@
 package top.ltfan.notdeveloper.service
 
+import android.annotation.SuppressLint
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.os.Binder
@@ -81,8 +83,12 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
             .asSequence()
             .flatMap { userId ->
                 clearBinderCallingIdentity {
-                    val slice =
-                        Reflect.callMethod(packageManager, "getInstalledPackages", 0, userId)
+                    // IPackageManager uses long flags from Android 13 onward.
+                    val getInstalledPackages =
+                        Reflect.bindMethod(packageManager, "getInstalledPackages", 0L, userId)
+                            ?: Reflect.bindMethod(packageManager, "getInstalledPackages", 0, userId)
+                            ?: error("No supported getInstalledPackages signature")
+                    val slice = getInstalledPackages()
                     @Suppress("UNCHECKED_CAST")
                     Reflect.getObjectField(slice!!, "mList") as List<PackageInfo>
                 }
@@ -110,13 +116,11 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
         return buildList {
             databaseList.forEach { (packageName, userId, appId) ->
                 val info = clearBinderCallingIdentity {
-                    Reflect.callMethod(
-                        packageManager,
-                        "getPackageInfo",
-                        packageName,
-                        0,
-                        userId,
-                    ) as? PackageInfo? ?: return@forEach
+                    val getPackageInfo =
+                        Reflect.bindMethod(packageManager, "getPackageInfo", packageName, 0L, userId)
+                            ?: Reflect.bindMethod(packageManager, "getPackageInfo", packageName, 0, userId)
+                            ?: error("No supported getPackageInfo signature")
+                    getPackageInfo() as? PackageInfo ?: return@forEach
                 }
 
                 if (info.applicationInfo == null) {
@@ -171,7 +175,7 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
         Log.d("Requested notification for $name with type $type, user ID: $userId")
     }
 
-    private fun callingApplication(identity: String): android.app.Application? {
+    private fun callingApplication(identity: String): Application? {
         val application = Reflect.currentApplication()
         val uid = Binder.getCallingUid()
         val packageName =
@@ -194,7 +198,7 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
             Reflect.callStaticMethod(serviceManagerClass, "getService", "package")
         val stubClass =
             Reflect.findClass(
-                "android.content.pm.IPackageManager\$Stub",
+                $$"android.content.pm.IPackageManager$Stub",
                 classLoader,
             )
         return Reflect.callStaticMethod(stubClass, "asInterface", packageManagerService)!!
@@ -245,6 +249,7 @@ class LocalSystemService(private val context: Context) : SystemServiceClient {
         return if (userIds.isEmpty()) listOf(user) else listOf(user).filter { it.id in userIds }
     }
 
+    @SuppressLint("QueryPermissionsNeeded")
     override fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> = runCatching {
         context.packageManager.getInstalledPackages(0).mapNotNull { info ->
             info.applicationInfo?.let { info.wrapped() }
@@ -267,13 +272,11 @@ class LocalSystemService(private val context: Context) : SystemServiceClient {
     }
 }
 
-val Context.systemService: SystemServiceClient
+val Context.remoteSystemService: SystemServiceClient?
     get() = runCatching {
-        contentResolver.getInterfaceOrNull(SystemServiceProvider) {
-            it.unwrap(SystemServiceInterface::class).client
-        } ?: error("Failed to get SystemService binder")
-    }
-        .getOrElse {
-            Log.Android.e("Failed to get SystemService: ${it.message}", it)
-            LocalSystemService(this)
+        contentResolver.getInterfaceOrNull(SystemServiceProvider) { binder ->
+            if (binder.isBinderAlive) binder.unwrap(SystemServiceInterface::class).client else null
         }
+    }
+        .onFailure { Log.Android.e("Failed to get SystemService: ${it.message}", it) }
+        .getOrNull()

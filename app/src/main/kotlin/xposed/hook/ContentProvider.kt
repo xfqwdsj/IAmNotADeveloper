@@ -1,6 +1,7 @@
 package top.ltfan.notdeveloper.xposed.hook
 
 import android.content.ContentProvider
+import top.ltfan.notdeveloper.provider.BinderProvider
 import top.ltfan.notdeveloper.provider.DatabaseServiceProvider
 import top.ltfan.notdeveloper.provider.SystemServiceProvider
 
@@ -66,7 +67,7 @@ enum class RegisteredProvider(val authority: String) {
     };
 
     constructor(
-        provider: top.ltfan.notdeveloper.provider.BinderProvider.Companion,
+        provider: BinderProvider.Companion,
     ) : this(provider.authority)
 
     context(context: ContentProviderContext)

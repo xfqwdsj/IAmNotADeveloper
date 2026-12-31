@@ -1,18 +1,14 @@
 package top.ltfan.notdeveloper.ui.page
 
+import android.R as AndroidR
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.animateBounds
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -29,17 +25,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,19 +50,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -81,23 +71,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxBy
+import top.ltfan.m3x.backdrop.BackdropEdge
 import top.ltfan.m3x.backdrop.BackdropHost
+import top.ltfan.m3x.backdrop.BackdropLayerHandle
+import top.ltfan.m3x.backdrop.captureBackdrop
 import top.ltfan.m3x.backdrop.rememberBackdropLayer
+import top.ltfan.m3x.backdrop.rememberStackedBackdropLayer
 import top.ltfan.m3x.compose.animation.AnimatedVisibilityWithBlur
 import top.ltfan.m3x.compose.animation.FocusRequestingEffect
 import top.ltfan.m3x.compose.foundation.GroupedLazyColumn
 import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
+import top.ltfan.m3x.compose.foundation.GroupedLazyListState
 import top.ltfan.m3x.compose.foundation.only
 import top.ltfan.m3x.compose.foundation.plus
-import top.ltfan.m3x.compose.material3.CardColorsLowest
 import top.ltfan.m3x.compose.runtime.rememberAutoRestorableState
 import top.ltfan.m3x.material.FilterChip
 import top.ltfan.m3x.material.TextButton
-import top.ltfan.m3x.material.backdrop.BackdropCenterAlignedTopAppBar
+import top.ltfan.m3x.material.backdrop.BackdropTopAppBar
 import top.ltfan.m3x.material.backdrop.BackdropTopAppBarControl
-import top.ltfan.m3x.material.card
-import top.ltfan.m3x.material.header
-import top.ltfan.m3x.material.items
+import top.ltfan.m3x.material.backdrop.backdropScrollEdge
 import top.ltfan.m3x.material.overlay.IconButtonWithTooltip
 import top.ltfan.m3x.material.overlay.MenuFloatingActionButton
 import top.ltfan.m3x.material.overlay.OverlayAlertDialog
@@ -105,8 +97,7 @@ import top.ltfan.m3x.material.overlay.OverlayBottomSheet
 import top.ltfan.m3x.material.overlay.OverlayMenuDefaults
 import top.ltfan.m3x.material.overlay.OverlayMenuItem
 import top.ltfan.m3x.material.overlay.OverlaySnackbarHost
-import top.ltfan.m3x.material.overlay.sharedTransitionBounds
-import top.ltfan.m3x.overlay.LocalSharedTransitionScope
+import top.ltfan.m3x.material.segmentedListGroup
 import top.ltfan.m3x.overlay.rememberOverlayNavigationTransition
 import top.ltfan.notdeveloper.R
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
@@ -114,25 +105,20 @@ import top.ltfan.notdeveloper.datastore.AppFilter
 import top.ltfan.notdeveloper.datastore.AppSort
 import top.ltfan.notdeveloper.ui.composable.AppListItem
 import top.ltfan.notdeveloper.ui.util.AppWindowInsets
-import top.ltfan.notdeveloper.ui.util.LinearMaskData
 import top.ltfan.notdeveloper.ui.util.PageBackdropContent
-import top.ltfan.notdeveloper.ui.util.appBarEffects
-import top.ltfan.notdeveloper.ui.util.appBarMask
-import top.ltfan.notdeveloper.ui.util.horizontalAlphaMaskLinear
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
 
 object Apps : Main() {
     override val navigationLabel = R.string.label_nav_apps
     override val navigationIcon = R.drawable.apps_24px
 
-    val lazyListState = LazyListState()
+    val lazyListState = GroupedLazyListState()
 
     var showUserFilter by mutableStateOf(false)
     var showFabMenu by mutableStateOf(false)
     var showAppListErrorInfoDialog by mutableStateOf(false)
     var showFilterBottomSheet by mutableStateOf(false)
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun AppViewModel.Content() {
         val transition = rememberTransition(packageInfoConfiguringTransitionState)
@@ -142,9 +128,7 @@ object Apps : Main() {
                 transition = transition,
                 targetState = currentConfiguringPackageInfo,
                 backTarget = null,
-                isVisible = { value, key ->
-                    key == AppConfigurationSharedKey.Container(value) && value != null
-                },
+                isVisible = { value, key -> value != null && value == key },
             )
         val background = MaterialTheme.colorScheme.background
         val backdrop = rememberBackdropLayer(background)
@@ -155,49 +139,60 @@ object Apps : Main() {
         BackdropHost(backdrop) {
             Scaffold(
                 topBar = {
-                    Column {
-                        BackdropCenterAlignedTopAppBar(
-                            mask = appBarMask(progressive),
-                            effects = appBarEffects(progressive),
-                            title = { Text(stringResource(navigationLabel)) },
-                            actions = {
-                                BackdropTopAppBarControl { AppBarActions() }
-                            },
-                            windowInsets = AppWindowInsets.only { horizontal + top },
+                    val barBackdrop = rememberBackdropLayer()
+                    val barLayers =
+                        remember(backdrop, barBackdrop) { listOf(backdrop, barBackdrop) }
+                    val barContentBackdrop = rememberStackedBackdropLayer(barLayers)
+                    Box {
+                        Spacer(
+                            Modifier.matchParentSize()
+                                .backdropScrollEdge(
+                                    visible = {
+                                        // Restoring the list position does not dispatch scroll
+                                        // events.
+                                        lazyListState.firstVisibleItemIndex > 0 ||
+                                            lazyListState.firstVisibleItemScrollOffset > 0
+                                    },
+                                    exportedBackdrop = barBackdrop.layer,
+                                    progressive = progressive,
+                                ),
                         )
-                        FilterBar()
+                        BackdropHost(barContentBackdrop) {
+                            Column {
+                                BackdropTopAppBar(
+                                    titleHorizontalAlignment = Alignment.CenterHorizontally,
+                                    title = { Text(stringResource(navigationLabel)) },
+                                    actions = {
+                                        BackdropTopAppBarControl { AppBarActions() }
+                                    },
+                                    windowInsets = AppWindowInsets.only { horizontal + top },
+                                    backdropEnabled = false,
+                                )
+                                FilterBar(barLayers)
+                            }
+                        }
                     }
                 },
                 floatingActionButton = { Fab() },
                 contentWindowInsets = AppWindowInsets,
             ) { contentPadding ->
-                val (configuredList, unconfiguredList) = collectAppLists()
+                val [configuredList, unconfiguredList] = collectAppLists()
 
-                with(requireNotNull(LocalSharedTransitionScope.current)) {
-                    PageBackdropContent(backdrop) {
-                        GroupedLazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            state = lazyListState,
-                            contentPadding =
-                                contentPadding +
-                                    PaddingValues(
-                                        top = 16.dp,
-                                        bottom = 16.dp,
-                                    ),
-                            spacing = 16.dp,
-                        ) {
-                            context(transition) {
-                                appListCard(
-                                    list = configuredList,
-                                    header = R.string.label_apps_list_header_configured,
-                                )
-
-                                appListCard(
-                                    list = unconfiguredList,
-                                    header = R.string.label_apps_list_header_unconfigured,
-                                )
-                            }
-                        }
+                PageBackdropContent(backdrop, tonalElevation = 4.dp) {
+                    GroupedLazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = lazyListState,
+                        contentPadding = contentPadding + PaddingValues(vertical = 16.dp),
+                        groupArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        appListCard(
+                            list = configuredList,
+                            header = R.string.label_apps_list_header_configured,
+                        )
+                        appListCard(
+                            list = unconfiguredList,
+                            header = R.string.label_apps_list_header_unconfigured,
+                        )
                     }
                 }
 
@@ -214,8 +209,8 @@ object Apps : Main() {
                 FilterBottomSheet()
             }
 
-            with(requireNotNull(LocalSharedTransitionScope.current)) {
-                context(transition) { AppConfiguration(navigationTransition) }
+            context(transition) {
+                AppConfiguration(navigationTransition)
             }
 
             OverlaySnackbarHost(snackbarHostState)
@@ -245,7 +240,7 @@ object Apps : Main() {
                     TextButton(
                         onClick = { showAppListErrorInfoDialog = false },
                     ) {
-                        Text(stringResource(android.R.string.ok))
+                        Text(stringResource(AndroidR.string.ok))
                     }
                 },
                 title = {
@@ -297,105 +292,116 @@ object Apps : Main() {
         )
     }
 
+    @Suppress("UnusedReceiverParameter")
     @Composable
     context(viewModel: AppViewModel)
-    fun ColumnScope.FilterBar(
+    private fun ColumnScope.FilterBar(
+        barLayers: List<BackdropLayerHandle>,
         modifier: Modifier = Modifier,
         layoutModifier: Modifier = Modifier,
     ) {
         with(viewModel) {
             AnimatedVisibilityWithBlur(
                 showUserFilter,
-                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                modifier = modifier,
+                enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                modifier = modifier.windowInsetsPadding(AppWindowInsets.only { horizontal }),
                 enter = expandVertically(clip = false),
                 exit = shrinkVertically(clip = false),
             ) {
+                val scrollState = rememberLazyListState()
+                val userBackdrop = rememberBackdropLayer()
+                val userEdgeBackdrop =
+                    rememberStackedBackdropLayer(
+                        barLayers + userBackdrop,
+                    )
                 FilterBarLayout(
                     modifier =
                         layoutModifier.semantics {
                             isTraversalGroup = true
                         },
                     leading = {
-                        Box(
-                            modifier =
-                                Modifier.fillMaxHeight()
-                                    .semantics(mergeDescendants = true) {
-                                        heading()
-                                    }
-                                    .padding(8.dp),
-                            contentAlignment = Alignment.Center,
+                        UserScrollEdge(
+                            userEdgeBackdrop,
+                            BackdropEdge.Start,
+                            { scrollState.canScrollBackward },
                         ) {
-                            PointerInjector()
-                            Icon(
-                                painter = painterResource(R.drawable.account_circle_24px),
-                                modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                                contentDescription =
-                                    stringResource(R.string.label_apps_user_select),
-                            )
+                            Box(
+                                modifier =
+                                    Modifier.fillMaxHeight()
+                                        .semantics(mergeDescendants = true) {
+                                            heading()
+                                        }
+                                        .padding(8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PointerInjector()
+                                Icon(
+                                    painter = painterResource(R.drawable.account_circle_24px),
+                                    modifier =
+                                        Modifier.minimumInteractiveComponentSize().size(40.dp),
+                                    contentDescription =
+                                        stringResource(R.string.label_apps_user_select),
+                                )
+                            }
                         }
                     },
                     trailing = {
-                        Box(
-                            modifier = Modifier.fillMaxHeight().padding(8.dp),
-                            contentAlignment = Alignment.Center,
+                        UserScrollEdge(
+                            userEdgeBackdrop,
+                            BackdropEdge.End,
+                            { scrollState.canScrollForward },
                         ) {
-                            var refreshFinished by rememberAutoRestorableState(false)
-                            PointerInjector()
-                            AnimatedContent(refreshFinished) {
-                                if (it) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.check_24px),
-                                        modifier =
-                                            Modifier.minimumInteractiveComponentSize().size(40.dp),
-                                        contentDescription =
-                                            stringResource(
-                                                R.string.label_apps_user_list_refresh_done,
-                                            ),
-                                    )
-                                } else {
-                                    IconButtonWithTooltip(
-                                        painter = painterResource(R.drawable.refresh_24px),
-                                        contentDescription =
-                                            stringResource(R.string.action_apps_user_list_refresh),
-                                        onClick = {
-                                            updateUsers()
-                                            refreshFinished = true
-                                        },
-                                    )
+                            Box(
+                                modifier = Modifier.fillMaxHeight().padding(8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                var refreshFinished by rememberAutoRestorableState(false)
+                                PointerInjector()
+                                AnimatedContent(refreshFinished) {
+                                    if (it) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.check_24px),
+                                            modifier =
+                                                Modifier.minimumInteractiveComponentSize()
+                                                    .size(40.dp),
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.label_apps_user_list_refresh_done,
+                                                ),
+                                        )
+                                    } else {
+                                        IconButtonWithTooltip(
+                                            painter = painterResource(R.drawable.refresh_24px),
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.action_apps_user_list_refresh,
+                                                ),
+                                            onClick = {
+                                                updateUsers()
+                                                refreshFinished = true
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
                     },
-                ) { contentPadding ->
+                ) { contentPadding, measuring ->
                     val focusRequester = remember { FocusRequester() }
                     // The request belongs to the bar, not to the first item: inside the lazy item
                     // it
                     // would run again every time that item re-enters the composition while
                     // scrolling,
                     // and steal focus back to the first chip.
-                    FocusRequestingEffect(focusRequester)
+                    if (!measuring) FocusRequestingEffect(focusRequester)
 
                     LazyRow(
+                        state = if (measuring) rememberLazyListState() else scrollState,
                         modifier =
-                            Modifier.horizontalAlphaMaskLinear(
-                                    LinearMaskData(
-                                        startDp =
-                                            contentPadding.calculateStartPadding(
-                                                LocalLayoutDirection.current,
-                                            ),
-                                        endDp = 0.dp,
-                                    ),
-                                    LinearMaskData(
-                                        startDp =
-                                            contentPadding.calculateEndPadding(
-                                                LocalLayoutDirection.current,
-                                            ),
-                                        endDp = 0.dp,
-                                        reverse = true,
-                                    ),
-                                    map = { CubicBezierEasing(.1f, 1f, 0f, 1f).transform(it) },
-                                )
+                            Modifier.run {
+                                    if (measuring) this else captureBackdrop(userBackdrop)
+                                }
                                 .semantics {
                                     collectionInfo =
                                         CollectionInfo(
@@ -442,6 +448,28 @@ object Apps : Main() {
 
     @Composable
     context(viewModel: AppViewModel)
+    private fun UserScrollEdge(
+        backdrop: BackdropLayerHandle,
+        edge: BackdropEdge,
+        visible: () -> Boolean,
+        content: @Composable () -> Unit,
+    ) {
+        Box {
+            BackdropHost(backdrop) {
+                Spacer(
+                    Modifier.matchParentSize()
+                        .backdropScrollEdge(
+                            edge = edge,
+                            visible = visible,
+                            progressive = viewModel.progressive,
+                        ),
+                )
+            }
+            content()
+        }
+    }
+
+    @Composable
     fun Fab() {
         MenuFloatingActionButton(
             expanded = { showFabMenu },
@@ -479,7 +507,7 @@ object Apps : Main() {
     fun NoAppsBackground(contentPadding: PaddingValues) {
         with(viewModel) {
             val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            val (configuredList, unconfiguredList) = collectAppLists()
+            val [configuredList, unconfiguredList] = collectAppLists()
 
             AnimatedContent(
                 targetState =
@@ -505,7 +533,8 @@ object Apps : Main() {
 
                         AnimatedVisibilityWithBlur(
                             isFiltered,
-                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            exitSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                             enter = expandVertically(clip = false),
                             exit = shrinkVertically(clip = false),
                         ) {
@@ -545,30 +574,26 @@ object Apps : Main() {
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                with(requireNotNull(LocalSharedTransitionScope.current)) filters@{
-                    FlowRow(
-                        modifier =
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).animateBounds(this),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AppSort.entries.forEach {
-                            val selected = appSortMethod == it
-                            FilterChip(
-                                selected = selected,
-                                onClick = { appSortMethod = it },
-                                label = { Text(stringResource(it.labelRes)) },
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(
-                                            if (selected) R.drawable.check_24px
-                                            else R.drawable.remove_24px,
-                                        ),
-                                        null,
-                                    )
-                                },
-                                modifier = Modifier.skipToLookaheadSize(),
-                            )
-                        }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppSort.entries.forEach {
+                        val selected = appSortMethod == it
+                        FilterChip(
+                            selected = selected,
+                            onClick = { appSortMethod = it },
+                            label = { Text(stringResource(it.labelRes)) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(
+                                        if (selected) R.drawable.check_24px
+                                        else R.drawable.remove_24px,
+                                    ),
+                                    null,
+                                )
+                            },
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -580,59 +605,54 @@ object Apps : Main() {
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                with(requireNotNull(LocalSharedTransitionScope.current)) filters@{
-                    FlowRow(
-                        modifier =
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).animateBounds(this),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val allSelected = appFilteredMethods.isEmpty()
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val allSelected = appFilteredMethods.isEmpty()
+                    FilterChip(
+                        selected = allSelected,
+                        onClick = {
+                            appFilteredMethods =
+                                if (allSelected) {
+                                    AppFilter.toggleableEntries
+                                } else {
+                                    emptySet()
+                                }
+                        },
+                        label = { Text(stringResource(AppFilter.All.labelRes)) },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(
+                                    if (allSelected) R.drawable.check_24px
+                                    else R.drawable.remove_24px,
+                                ),
+                                null,
+                            )
+                        },
+                    )
+                    AppFilter.toggleableEntries.forEach {
+                        val selected = !appFilteredMethods.contains(it)
                         FilterChip(
-                            selected = allSelected,
+                            selected = selected,
                             onClick = {
-                                appFilteredMethods =
-                                    if (allSelected) {
-                                        AppFilter.toggleableEntries
-                                    } else {
-                                        emptySet()
-                                    }
+                                if (appFilteredMethods.contains(it)) {
+                                    appFilteredMethods -= it
+                                } else {
+                                    appFilteredMethods += it
+                                }
                             },
-                            label = { Text(stringResource(AppFilter.All.labelRes)) },
+                            label = { Text(stringResource(it.labelRes)) },
                             leadingIcon = {
                                 Icon(
                                     painterResource(
-                                        if (allSelected) R.drawable.check_24px
+                                        if (selected) R.drawable.check_24px
                                         else R.drawable.remove_24px,
                                     ),
                                     null,
                                 )
                             },
                         )
-                        AppFilter.toggleableEntries.forEach {
-                            val selected = !appFilteredMethods.contains(it)
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    if (appFilteredMethods.contains(it)) {
-                                        appFilteredMethods -= it
-                                    } else {
-                                        appFilteredMethods += it
-                                    }
-                                },
-                                label = { Text(stringResource(it.labelRes)) },
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(
-                                            if (selected) R.drawable.check_24px
-                                            else R.drawable.remove_24px,
-                                        ),
-                                        null,
-                                    )
-                                },
-                                modifier =
-                                    Modifier.animateBounds(this@filters).skipToLookaheadSize(),
-                            )
-                        }
                     }
                 }
                 Spacer(Modifier.height(64.dp))
@@ -645,14 +665,14 @@ object Apps : Main() {
         modifier: Modifier = Modifier,
         leading: @Composable (() -> Unit)? = null,
         trailing: @Composable (() -> Unit)? = null,
-        content: @Composable (contentPadding: PaddingValues) -> Unit,
+        content: @Composable (contentPadding: PaddingValues, measuring: Boolean) -> Unit,
     ) {
         SubcomposeLayout(modifier) { constraints ->
             val width = constraints.maxWidth
 
             val contentPlaceablesForHeight =
                 subcompose("content_height") {
-                        content(PaddingValues())
+                        content(PaddingValues(), true)
                     }
                     .fastMap {
                         it.measure(constraints)
@@ -697,7 +717,7 @@ object Apps : Main() {
                 )
 
             val content =
-                subcompose("content") { content(contentPadding) }
+                subcompose("content") { content(contentPadding, false) }
                     .fastMap { it.measure(constraints) }
 
             layout(width, height) {
@@ -708,81 +728,34 @@ object Apps : Main() {
         }
     }
 
-    context(
-    viewModel: AppViewModel,
-    transition: Transition<PackageInfoWrapper?>,
-    sharedTransitionScope: SharedTransitionScope)
+    context(viewModel: AppViewModel)
     fun GroupedLazyListScope.appListCard(
         list: List<PackageInfoWrapper>,
         @StringRes header: Int,
     ) {
         if (list.isEmpty()) return
 
-        card(
-            colors = { CardColorsLowest },
-        ) {
-            header(
-                textRes = header,
-                modifier = {
-                    Modifier.animateItem().padding(horizontal = 16.dp)
-                },
-            )
+        segmentedListGroup {
+            header(modifier = { Modifier.animateItem().padding(horizontal = 16.dp) }) {
+                Text(stringResource(header))
+            }
 
             items(
                 items = list,
                 key = { it.listKey },
                 contentType = { "app" },
-                modifier = {
-                    Modifier.animateItem().padding(horizontal = 16.dp)
-                },
-            ) { info ->
-                val itemTransition =
-                    transition.createChildTransition(label = "AppConfiguration:${info.listKey}") {
-                        it == info
-                    }
-                itemTransition.AnimatedContent(
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                ) { configuring ->
-                    if (!configuring) {
-                        with(sharedTransitionScope) {
-                            Box(
-                                Modifier.sharedTransitionBounds(
-                                    sharedContentState =
-                                        rememberSharedContentState(
-                                            AppConfigurationSharedKey.Container(info),
-                                        ),
-                                    animatedVisibilityScope = this@AnimatedContent,
-                                    shape = MaterialTheme.shapes.medium,
-                                ),
-                            ) {
-                                val headerText = stringResource(header)
-                                AppListItem(
-                                    packageInfo = info,
-                                    modifier =
-                                        Modifier.sharedTransitionBounds(
-                                                sharedContentState =
-                                                    rememberSharedContentState(
-                                                        AppConfigurationSharedKey.ListItem(info),
-                                                    ),
-                                                animatedVisibilityScope = this@AnimatedContent,
-                                                shape = MaterialTheme.shapes.medium,
-                                            )
-                                            .semantics {
-                                                contentDescription = headerText
-                                            },
-                                    onClick = {
-                                        viewModel.currentConfiguringPackageInfo = info
-                                    },
-                                )
-                            }
-                        }
-                    } else {
-                        AppListItem(
-                            packageInfo = info,
-                            modifier = Modifier.alpha(0f).clearAndSetSemantics {},
-                        )
-                    }
-                }
+            ) { info, shapes ->
+                val headerText = stringResource(header)
+                AppListItem(
+                    packageInfo = info,
+                    modifier =
+                        Modifier.animateItem().padding(horizontal = 16.dp).semantics {
+                            contentDescription = headerText
+                        },
+                    shapes = shapes,
+                    enabled = viewModel.currentConfiguringPackageInfo == null,
+                    onClick = { viewModel.currentConfiguringPackageInfo = info },
+                )
             }
         }
     }

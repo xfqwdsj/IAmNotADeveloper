@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -19,10 +18,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -88,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 val vm = this
                 val background = MaterialTheme.colorScheme.background
                 val backdrop = rememberBackdropLayer(background)
+                val sceneBackdrop = rememberBackdropLayer(background)
                 val overlayHost = remember { OverlayHostState() }
                 val blurEnabled = blur
                 val bottomBarHeight = remember { mutableStateOf(0.dp) }
@@ -97,27 +95,30 @@ class MainActivity : ComponentActivity() {
                 ) {
                     BackdropHost(backdrop) {
                         OverlayHost(overlayHost) {
-                            Box(Modifier.fillMaxSize()) {
-                                CompositionLocalProvider(
-                                    LocalBottomBarHeight provides
-                                        if (vm.showNavBar) bottomBarHeight.value else 0.dp,
-                                ) {
-                                    NavDisplay(
-                                        backStack = backStack,
-                                        modifier = Modifier.fillMaxSize().captureBackdrop(backdrop),
-                                        entryDecorators =
-                                            listOf(
-                                                rememberSaveableStateHolderNavEntryDecorator(),
-                                                rememberViewModelStoreNavEntryDecorator(),
-                                            ),
-                                        entryProvider = { it.navEntry() },
-                                    )
-                                }
-                                if (vm.showNavBar) {
+                            Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
+                                BackdropHost(sceneBackdrop) {
+                                    CompositionLocalProvider(
+                                        LocalBottomBarHeight provides bottomBarHeight.value,
+                                    ) {
+                                        NavDisplay(
+                                            backStack = backStack,
+                                            modifier =
+                                                Modifier.fillMaxSize()
+                                                    .captureBackdrop(sceneBackdrop),
+                                            entryDecorators =
+                                                listOf(
+                                                    rememberSaveableStateHolderNavEntryDecorator(),
+                                                    rememberViewModelStoreNavEntryDecorator(),
+                                                ),
+                                            entryProvider = { it.navEntry() },
+                                        )
+                                    }
                                     Box(
                                         Modifier.align(Alignment.BottomCenter)
                                             .windowInsetsPadding(
-                                                WindowInsets.safeDrawing.only { bottom },
+                                                WindowInsets.safeDrawing.only {
+                                                    horizontal + bottom
+                                                },
                                             ),
                                     ) {
                                         Box(
@@ -143,8 +144,8 @@ class MainActivity : ComponentActivity() {
  * The floating bottom bar is hosted as a sibling of [NavDisplay] rather than inside a scene, so it
  * is composed once and stays fixed while the scenes cross-fade underneath it. Its measured height
  * is published through [LocalBottomBarHeight] for the pages to reserve as content padding. The
- * app-scoped backdrop captures the [NavDisplay] content alone, so the sibling bar samples a layer
- * that does not contain itself.
+ * inner scene backdrop excludes the bar, avoiding self-sampling. The outer page capture includes
+ * both the scene and bar so the overlay host can sample them together in its automatic stack.
  */
 @Composable
 private fun BottomBar(viewModel: AppViewModel) {
@@ -156,19 +157,14 @@ private fun BottomBar(viewModel: AppViewModel) {
         modifier = Modifier.padding(horizontal = 28.dp),
     ) {
         pages.forEach { page ->
-            item(
-                key = page,
-                modifier = Modifier.defaultMinSize(minWidth = 76.dp),
-            ) {
+            item(key = page) {
                 Icon(
                     painterResource(page.navigationIcon),
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(page.navigationLabel),
-                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     softWrap = false,

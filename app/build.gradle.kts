@@ -40,7 +40,7 @@ android {
 
     defaultConfig {
         applicationId = appId
-        minSdk = 27
+        minSdk = 28
         targetSdk = 37
         versionName = "1.7.0"
         versionCode = 13
@@ -69,6 +69,9 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.jvmArgs("--enable-native-access=ALL-UNNAMED")
+        }
     }
 
     buildFeatures {
@@ -90,6 +93,8 @@ androidComponents {
 }
 
 dependencies {
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.sqlite.jdbc)
     implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.serialization.cbor)
     implementation(libs.lifecycle.runtime)
@@ -107,6 +112,8 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material3.adaptive)
+    implementation(platform(libs.m3x.bom))
+    ksp(platform(libs.m3x.bom))
     implementation(libs.m3x.material.bundle)
     implementation(libs.m3x.runtime)
     implementation(libs.m3x.settingsPage.core)

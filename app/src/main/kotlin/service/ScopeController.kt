@@ -1,59 +1,58 @@
 package top.ltfan.notdeveloper.service
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.libxposed.service.XposedService
 import top.ltfan.notdeveloper.ModuleService
 import top.ltfan.notdeveloper.log.Log
 
-/**
- * Asks the framework to apply the module to the packages it needs at run time. The module app has
- * no scope list of its own, so the requested set follows what the user configured.
- */
+/** Requests scopes without removing packages selected in the framework manager. */
 object ScopeController {
-    private val requested = linkedSetOf<String>()
+    val frameworkScope = setOf("system", "com.android.providers.settings")
+    var scope: Set<String> by mutableStateOf(emptySet())
+        private set
 
-    /** The packages the framework currently applies this module to. */
-    val scope: Set<String>
-        get() = requested.toSet()
+    var pending: Set<String> by mutableStateOf(emptySet())
+        private set
 
-    /**
-     * Makes the framework's scope match [desired]: it requests the packages that are missing and
-     * removes the ones that are no longer wanted. A missing service means the module is not
-     * activated yet, so the request is skipped and retried on the next [sync].
-     */
+    var failed: Set<String> by mutableStateOf(emptySet())
+        private set
+
     fun sync(desired: Set<String>) {
-        val service = ModuleService.service ?: return
+        val service =
+            ModuleService.service
+                ?: run {
+                    scope = emptySet()
+                    pending = emptySet()
+                    return
+                }
+        scope = runCatching { service.scope.toSet() }.getOrElse { scope }
+        val toAdd = desired - scope - pending
+        if (toAdd.isEmpty()) return
+        pending += toAdd
+        failed -= toAdd
+        try {
+            service.requestScope(
+                toAdd.toList(),
+                object : XposedService.OnScopeEventListener {
+                    override fun onScopeRequestApproved(approved: List<String>) {
+                        pending -= toAdd
+                        scope += approved
+                        failed += toAdd - approved.toSet()
+                    }
 
-        val current = runCatching { service.scope.toSet() }.getOrElse { requested.toSet() }
-
-        val toAdd = desired - current
-        val toRemove = current - desired
-
-        if (toAdd.isNotEmpty()) {
-            try {
-                service.requestScope(
-                    toAdd.toList(),
-                    object : XposedService.OnScopeEventListener {
-                        override fun onScopeRequestApproved(approved: List<String>) {
-                            requested += approved
-                            Log.d("scope request approved: ${approved.joinToString()}")
-                        }
-
-                        override fun onScopeRequestFailed(message: String) {
-                            Log.d("scope request failed: $message")
-                        }
-                    },
-                )
-            } catch (e: Throwable) {
-                Log.w("failed to request scope ${toAdd.joinToString()}", e)
-            }
-        }
-
-        if (toRemove.isNotEmpty()) {
-            try {
-                service.removeScope(toRemove.toList())
-            } catch (e: Throwable) {
-                Log.w("failed to remove scope ${toRemove.joinToString()}", e)
-            }
+                    override fun onScopeRequestFailed(message: String) {
+                        pending -= toAdd
+                        failed += toAdd
+                        Log.w("Scope request failed: $message")
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            pending -= toAdd
+            failed += toAdd
+            Log.w("Failed to request scope ${toAdd.joinToString()}", e)
         }
     }
 }

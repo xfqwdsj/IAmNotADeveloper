@@ -1,17 +1,20 @@
 package top.ltfan.notdeveloper.application
 
+import android.app.Application
+import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import top.ltfan.m3x.datastore.compose.storeHost
-import top.ltfan.notdeveloper.App
+import top.ltfan.notdeveloper.ModuleService
+import top.ltfan.notdeveloper.configuration.ConfigurationRepository
+import top.ltfan.notdeveloper.configuration.PropertyConfiguration
 import top.ltfan.notdeveloper.database.PackageSettingsDatabase
 import top.ltfan.notdeveloper.datastore.AppFile
 import top.ltfan.notdeveloper.datastore.AppListSettingsStore
-import top.ltfan.notdeveloper.datastore.GlobalPreferencesStore
 import top.ltfan.notdeveloper.settings.UiSettingsModelStore
 
-class NotDevApplication : App() {
+class NotDevApplication : Application() {
     val database by lazy { PackageSettingsDatabase.get() }
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -25,13 +28,20 @@ class NotDevApplication : App() {
             // Load every persisted model eagerly, before the first composition.
             host.mutable(AppListSettingsStore)
             host.mutable(UiSettingsModelStore)
-            host.mutable(GlobalPreferencesStore)
         }
     }
+
+    val configuration by lazy { ConfigurationRepository(database.dao()) }
+    val propertyConfiguration =
+        PropertyConfiguration(
+            current = { ModuleService.preferences },
+            unavailable = ModuleService::invalidatePropertyPreferences,
+        )
 
     override fun onCreate() {
         super.onCreate()
         // Warm the stores up as early as possible.
         storeHost
+        XposedServiceHelper.registerListener(ModuleService)
     }
 }

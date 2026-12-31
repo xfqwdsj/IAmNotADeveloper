@@ -1,6 +1,9 @@
 package top.ltfan.notdeveloper.provider
 
+import android.os.Binder
+import android.os.Bundle
 import android.os.IBinder
+import top.ltfan.notdeveloper.BuildConfig
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.log.invalidPackage
 import top.ltfan.notdeveloper.service.DatabaseService
@@ -15,6 +18,14 @@ class DatabaseServiceProvider : BinderProvider() {
     }
 
     override val binder: IBinder by lazy { _binder!! }
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val packages = context!!.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
+        if (packages.none { it in validPackages || it == BuildConfig.APPLICATION_ID }) {
+            throw SecurityException("Only system components may read module configuration")
+        }
+        return super.call(method, arg, extras)
+    }
 
     companion object : BinderProvider.Companion {
         override val authority = "notdevsettings"

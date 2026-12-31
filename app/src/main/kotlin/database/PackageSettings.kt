@@ -17,12 +17,17 @@ import kotlinx.parcelize.parcelableCreator
 import top.ltfan.notdeveloper.detection.DetectionCategory
 import top.ltfan.notdeveloper.detection.DetectionMethod
 
-@Database(entities = [PackageInfo::class, Detection::class, GlobalDetection::class], version = 1)
+@Database(
+    entities =
+        [PackageInfo::class, Detection::class, GlobalDetection::class, ConfigurationPolicy::class],
+    version = 1,
+    exportSchema = false,
+)
 abstract class PackageSettingsDatabase : RoomDatabase() {
     abstract fun dao(): PackageSettingsDao
 
     companion object {
-        const val DATABASE_NAME = "package_settings.db"
+        const val DATABASE_NAME = "module_configuration.db"
 
         context(application: Application)
         fun get() =
@@ -93,10 +98,29 @@ data class GlobalDetection(
     val enabled: Boolean,
 )
 
+@Entity
+data class ConfigurationPolicy(@PrimaryKey val id: Int = 0, val forceGlobal: Boolean = false)
+
+internal const val EFFECTIVE_DETECTION_QUERY =
+    """
+SELECT CASE WHEN COALESCE((SELECT forceGlobal FROM ConfigurationPolicy WHERE id = 0), 0)
+THEN COALESCE((SELECT enabled FROM GlobalDetection WHERE methodName = :methodName), 1)
+ELSE COALESCE((SELECT enabled FROM Detection WHERE packageName = :packageName AND userId = :userId AND methodName = :methodName), (SELECT enabled FROM GlobalDetection WHERE methodName = :methodName), 1) END
+"""
+
 @Dao
 interface PackageSettingsDao {
+    @Query("SELECT COALESCE((SELECT forceGlobal FROM ConfigurationPolicy WHERE id = 0), 0)")
+    fun forceGlobalFlow(): Flow<Boolean>
+
+    @Query("INSERT OR REPLACE INTO ConfigurationPolicy (id, forceGlobal) VALUES (0, :value)")
+    suspend fun setForceGlobal(value: Boolean)
+
+    @Query(EFFECTIVE_DETECTION_QUERY)
+    fun resolveDetection(packageName: String, userId: Int, methodName: String): Boolean
+
     @Query(
-        "INSERT OR REPLACE INTO PackageInfo (packageName, userId, appId) VALUES (:packageName, :userId, :appId)",
+        "INSERT OR IGNORE INTO PackageInfo (packageName, userId, appId) VALUES (:packageName, :userId, :appId)",
     )
     suspend fun insertPackageInfo(packageName: String, userId: Int, appId: Int)
 
@@ -153,14 +177,45 @@ interface PackageSettingsDao {
 
     @Query("SELECT * FROM Detection") fun getAllDetectionsFlow(): Flow<List<Detection>>
 
-    @Query(
-        "SELECT COALESCE((SELECT enabled FROM Detection WHERE packageName = :packageName AND userId = :userId AND methodName = :methodName), 1)",
-    )
-    suspend fun isDetectionEnabled(packageName: String, userId: Int, methodName: String): Boolean
+    @Query("SELECT * FROM GlobalDetection")
+    fun getGlobalDetectionsFlow(): Flow<List<GlobalDetection>>
 
     @Query(
-        "SELECT COALESCE((SELECT enabled FROM Detection WHERE packageName = :packageName AND userId = :userId AND methodName = :methodName), 1)",
+        "SELECT enabled FROM Detection WHERE packageName = :packageName AND userId = :userId AND methodName = :methodName",
     )
+    fun getOverrideFlow(packageName: String, userId: Int, methodName: String): Flow<Boolean?>
+
+    @Query(
+        "DELETE FROM Detection WHERE packageName = :packageName AND userId = :userId AND methodName = :methodName",
+    )
+    suspend fun deleteDetection(packageName: String, userId: Int, methodName: String)
+
+    @Query(
+        "UPDATE PackageInfo SET appId = :appId WHERE packageName = :packageName AND userId = :userId",
+    )
+    suspend fun updateAppId(packageName: String, userId: Int, appId: Int)
+
+    @Query(
+        "DELETE FROM PackageInfo WHERE packageName = :packageName AND userId = :userId AND NOT EXISTS (SELECT 1 FROM Detection WHERE packageName = :packageName AND userId = :userId)",
+    )
+    suspend fun deleteEmptyPackage(packageName: String, userId: Int)
+
+    @Transaction
+    suspend fun setOverride(packageInfo: PackageInfo, methodName: String, value: Boolean?) {
+        if (value == null) {
+            deleteDetection(packageInfo.packageName, packageInfo.userId, methodName)
+            deleteEmptyPackage(packageInfo.packageName, packageInfo.userId)
+        } else {
+            insertPackageInfo(packageInfo.packageName, packageInfo.userId, packageInfo.appId)
+            updateAppId(packageInfo.packageName, packageInfo.userId, packageInfo.appId)
+            insertDetection(packageInfo.packageName, packageInfo.userId, methodName, value)
+        }
+    }
+
+    @Query(EFFECTIVE_DETECTION_QUERY)
+    suspend fun isDetectionEnabled(packageName: String, userId: Int, methodName: String): Boolean
+
+    @Query(EFFECTIVE_DETECTION_QUERY)
     fun isDetectionEnabledFlow(packageName: String, userId: Int, methodName: String): Flow<Boolean>
 
     fun isDetectionEnabledFlow(packageInfo: PackageInfo, method: DetectionMethod): Flow<Boolean> {
@@ -216,7 +271,6 @@ interface PackageSettingsDao {
     @Transaction
     suspend fun initializePackage(packageName: String, userId: Int, appId: Int) {
         insertPackageInfo(packageName, userId, appId)
-        enableAllDetectionsForPackage(packageName, userId)
     }
 
     @Transaction
