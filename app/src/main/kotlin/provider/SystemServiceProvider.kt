@@ -64,10 +64,11 @@ class SystemServiceProvider(service: SystemServiceTransport) : BinderProvider() 
                     uid = Process.SYSTEM_UID
                     flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
                 }
-            val providerInfo = ProviderInfo(info).apply {
-                processName = "system_server"
-                this.applicationInfo = applicationInfo
-            }
+            val providerInfo =
+                ProviderInfo(info).apply {
+                    processName = "system_server"
+                    this.applicationInfo = applicationInfo
+                }
 
             val application = Reflect.currentApplication()
             val record =
@@ -80,12 +81,22 @@ class SystemServiceProvider(service: SystemServiceTransport) : BinderProvider() 
                     true,
                 )
 
-            // We intercept before AMS enters its own provider lookup, so it does not hold this lock.
+            // We intercept before AMS enters its own provider lookup, so it does not hold this
+            // lock.
             return synchronized(ams) {
                 provider.attachInfo(application, providerInfo)
                 val iContentProvider = Reflect.callMethod(provider, "getIContentProvider")
                 Reflect.setObjectField(record, "provider", iContentProvider)
-                connectLocked(ams, helper, caller, record, callingUid, callingPackage, stable, userId)
+                connectLocked(
+                    ams,
+                    helper,
+                    caller,
+                    record,
+                    callingUid,
+                    callingPackage,
+                    stable,
+                    userId,
+                )
             }
         }
 
@@ -115,24 +126,43 @@ class SystemServiceProvider(service: SystemServiceTransport) : BinderProvider() 
             }
 
             val method = "incProviderCountLocked"
-            val helperCall = if (helper !== ams) {
-                val args = arrayOf(
-                    processRecord, record, null, callingUid, callingPackage, null, stable,
-                    true, SystemClock.uptimeMillis(), Reflect.getObjectField(ams, "mProcessList"),
-                )
-                // AOSP Android 12 and newer include expectedUserId.
-                Reflect.bindMethod(helper, method, *args, userId)
-                    ?: Reflect.bindMethod(helper, method, *args)
-            } else {
-                null
-            }
+            val helperCall =
+                if (helper !== ams) {
+                    val args =
+                        arrayOf(
+                            processRecord,
+                            record,
+                            null,
+                            callingUid,
+                            callingPackage,
+                            null,
+                            stable,
+                            true,
+                            SystemClock.uptimeMillis(),
+                            Reflect.getObjectField(ams, "mProcessList"),
+                        )
+                    // AOSP Android 12 and newer include expectedUserId.
+                    Reflect.bindMethod(helper, method, *args, userId)
+                        ?: Reflect.bindMethod(helper, method, *args)
+                } else {
+                    null
+                }
 
-            val connect = helperCall
-                // AOSP Android 10–11, then Android 9.
-                ?: Reflect.bindMethod(
-                    ams, method, processRecord, record, null, callingUid, callingPackage, null, stable,
-                )
-                ?: Reflect.bindMethod(ams, method, processRecord, record, null, stable)
+            val connect =
+                helperCall
+                    // AOSP Android 10–11, then Android 9.
+                    ?: Reflect.bindMethod(
+                        ams,
+                        method,
+                        processRecord,
+                        record,
+                        null,
+                        callingUid,
+                        callingPackage,
+                        null,
+                        stable,
+                    )
+                    ?: Reflect.bindMethod(ams, method, processRecord, record, null, stable)
             val connection =
                 try {
                     connect?.invoke()
@@ -152,7 +182,9 @@ class SystemServiceProvider(service: SystemServiceTransport) : BinderProvider() 
                 Reflect.bindMethod(record, "newHolder", connection, false)
                     ?: Reflect.bindMethod(record, "newHolder", connection)
                     ?: error("No supported ContentProviderRecord.newHolder signature")
-            return newHolder().also { Log.d("Returning SystemServiceProvider holder for $callingPackage") }
+            return newHolder().also {
+                Log.d("Returning SystemServiceProvider holder for $callingPackage")
+            }
         }
     }
 }

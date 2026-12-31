@@ -1,12 +1,11 @@
 <resources>
     <string name="configuration_owner_only">Abra este aplicativo como o usuário proprietário do dispositivo para gerenciar as configurações de todos os usuários do Android.</string>
-    <string name="configuration_java_only">Personalize as configurações para este aplicativo e usuário do Android. Toque para alternar: herdar → ocultar → não ocultar. Propriedades do sistema não permitem ajustes por aplicativo.</string>
     <string name="configuration_forced">As configurações globais são obrigatórias. Os ajustes do aplicativo são preservados e voltarão a valer quando essa opção for desativada.</string>
     <string name="configuration_inherit">Herdar padrão (%1$s)</string>
     <string name="configuration_on">Ocultar</string>
     <string name="configuration_off">Não ocultar</string>
-    <string name="configuration_defaults">As configurações herdam os padrões globais, salvo os ajustes por aplicativo. Os controles de propriedades afetam aplicativos no escopo do módulo e não abrangem leituras nativas.</string>
-    <string name="configuration_system_core">Os UIDs centrais do sistema recebem os valores reais para permitir o controle do dispositivo. Ajustes por aplicativo não estão disponíveis para este UID.</string>
+    <string name="configuration_property_scope">Estes controles só afetam as propriedades do sistema que os aplicativos no escopo do módulo leem pela API SystemProperties do Android. O código nativo que lê essas propriedades diretamente continua recebendo os valores originais.</string>
+    <string name="configuration_system_core">Este aplicativo é executado com a identidade do sistema. Ele continua lendo os valores originais para que as funções do sistema operem normalmente.</string>
     <string name="configuration_save_failed">Falha ao salvar. Tente novamente.</string>
     <string name="configuration_properties_unavailable">Conecte a estrutura do módulo para alterar os controles de propriedades.</string>
 </resources>

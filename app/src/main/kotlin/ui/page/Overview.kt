@@ -100,7 +100,7 @@ object Overview : Main() {
 
                         item {
                             Text(
-                                stringResource(R.string.configuration_defaults),
+                                stringResource(R.string.configuration_property_scope),
                                 Modifier.padding(horizontal = 24.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

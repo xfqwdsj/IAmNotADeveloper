@@ -1,12 +1,11 @@
 <resources>
     <string name="configuration_owner_only">请切换到系统机主用户后打开本应用，以管理所有 Android 用户的配置。</string>
-    <string name="configuration_java_only">为此应用及Android用户单独设置。系统属性不支持应用级覆盖。</string>
     <string name="configuration_forced">当前强制使用全局设置。应用覆盖值会保留，关闭强制后恢复生效。</string>
     <string name="configuration_inherit">继承默认（%1$s）</string>
     <string name="configuration_on">隐藏</string>
     <string name="configuration_off">不隐藏</string>
-    <string name="configuration_defaults">Settings项默认继承全局设置，应用可单独覆盖。属性开关适用于模块作用域内的应用，不覆盖原生读取。</string>
-    <string name="configuration_system_core">系统核心UID保持读取真实设置，确保系统组件能正常控制设备。此UID不提供应用覆盖。</string>
+    <string name="configuration_property_scope">属性开关只影响模块作用域内的应用通过 Android 的 SystemProperties 接口读到的对应属性值。原生代码直接读取系统属性时，仍会得到原值。</string>
+    <string name="configuration_system_core">此应用以系统身份运行。为避免影响系统功能，模块会保留它读取到的原始设置值。</string>
     <string name="configuration_save_failed">保存失败，请重试。</string>
     <string name="configuration_properties_unavailable">连接模块框架后才能修改属性开关。</string>
 </resources>

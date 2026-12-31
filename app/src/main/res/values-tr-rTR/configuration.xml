@@ -1,12 +1,11 @@
 <resources>
     <string name="configuration_owner_only">Tüm Android kullanıcılarının ayarlarını yönetmek için bu uygulamayı cihaz sahibi kullanıcı olarak açın.</string>
-    <string name="configuration_java_only">Bu uygulama ve Android kullanıcısı için ayarları özelleştirin. Dokunarak sırayla seçin: devral → gizle → gizleme. Sistem özellikleri uygulama bazında değiştirilemez.</string>
     <string name="configuration_forced">Genel ayarlar zorunlu olarak uygulanıyor. Uygulama ayarları korunur ve bu seçenek kapatıldığında yeniden geçerli olur.</string>
     <string name="configuration_inherit">Varsayılanı devral (%1$s)</string>
     <string name="configuration_on">Gizle</string>
     <string name="configuration_off">Gizleme</string>
-    <string name="configuration_defaults">Uygulamaya özel ayar yoksa genel varsayılanlar devralınır. Özellik anahtarları modül kapsamındaki uygulamalara uygulanır ve yerel okumaları kapsamaz.</string>
-    <string name="configuration_system_core">Sistem bileşenlerinin cihazı kontrol edebilmesi için temel sistem UID’leri gerçek ayarları okur. Bu UID için uygulamaya özel ayarlar kullanılamaz.</string>
+    <string name="configuration_property_scope">Bu anahtarlar yalnızca modül kapsamındaki uygulamaların Android SystemProperties API’si üzerinden okuduğu sistem özelliklerini etkiler. Sistem özelliklerini doğrudan okuyan yerel kod özgün değerleri almaya devam eder.</string>
+    <string name="configuration_system_core">Bu uygulama sistem kimliğiyle çalışır. Sistem işlevlerinin normal çalışabilmesi için ayarların özgün değerlerini okumaya devam eder.</string>
     <string name="configuration_save_failed">Kaydedilemedi. Lütfen tekrar deneyin.</string>
     <string name="configuration_properties_unavailable">Özellik anahtarlarını değiştirmek için modül çerçevesini bağlayın.</string>
 </resources>

@@ -50,8 +50,7 @@ interface SystemServiceTransport {
     fun notifySettingChange(name: String, type: Int)
 }
 
-@Parcelize
-data class PackageListSnapshot(val pages: IBinder, val size: Int) : Parcelable
+@Parcelize data class PackageListSnapshot(val pages: IBinder, val size: Int) : Parcelable
 
 @BinderInterface
 interface PackageListPages {
@@ -63,39 +62,43 @@ private const val PackagePageBytes = 128 * 1024
 
 private fun List<PackageInfoWrapper>.openSnapshot(): PackageListSnapshot {
     val callerUid = Binder.getCallingUid()
-    val pages = object : PackageListPages {
-        override fun readPage(offset: Int): List<PackageInfoWrapper> {
-            check(Binder.getCallingUid() == callerUid) { "Package snapshot belongs to a different UID" }
-            require(offset in indices)
-            val parcel = Parcel.obtain()
-            try {
-                var end = offset
-                val limit = minOf(offset + PackagePageSize, size)
-                while (end < limit) {
-                    this@openSnapshot[end].writeToParcel(parcel, 0)
-                    if (parcel.dataSize() > PackagePageBytes) break
-                    end++
+    val pages =
+        object : PackageListPages {
+            override fun readPage(offset: Int): List<PackageInfoWrapper> {
+                check(Binder.getCallingUid() == callerUid) {
+                    "Package snapshot belongs to a different UID"
                 }
-                check(end > offset) { "Package info exceeds the transport page limit" }
-                return subList(offset, end)
-            } finally {
-                parcel.recycle()
+                require(offset in indices)
+                val parcel = Parcel.obtain()
+                try {
+                    var end = offset
+                    val limit = minOf(offset + PackagePageSize, size)
+                    while (end < limit) {
+                        this@openSnapshot[end].writeToParcel(parcel, 0)
+                        if (parcel.dataSize() > PackagePageBytes) break
+                        end++
+                    }
+                    check(end > offset) { "Package info exceeds the transport page limit" }
+                    return subList(offset, end)
+                } finally {
+                    parcel.recycle()
+                }
             }
         }
-    }
     return PackageListSnapshot(pages.wrap(), size)
 }
 
-private fun PackageListSnapshot.readAll(): List<PackageInfoWrapper> = buildList(size) {
-    val reader = pages.unwrap(PackageListPages::class)
-    while (this.size < this@readAll.size) {
-        val page = reader.readPage(this.size)
-        check(page.isNotEmpty() && page.size <= this@readAll.size - this.size) {
-            "Invalid package snapshot page"
+private fun PackageListSnapshot.readAll(): List<PackageInfoWrapper> =
+    buildList(size) {
+        val reader = pages.unwrap(PackageListPages::class)
+        while (this.size < this@readAll.size) {
+            val page = reader.readPage(this.size)
+            check(page.isNotEmpty() && page.size <= this@readAll.size - this.size) {
+                "Invalid package snapshot page"
+            }
+            addAll(page)
         }
-        addAll(page)
     }
-}
 
 class SystemService(private val classLoader: ClassLoader) : SystemServiceTransport {
     override fun queryUsers(userIds: List<Int>): List<UserInfo> {
@@ -173,8 +176,20 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceTranspo
             databaseList.forEach { (packageName, userId, appId) ->
                 val info = clearBinderCallingIdentity {
                     val getPackageInfo =
-                        Reflect.bindMethod(packageManager, "getPackageInfo", packageName, 0L, userId)
-                            ?: Reflect.bindMethod(packageManager, "getPackageInfo", packageName, 0, userId)
+                        Reflect.bindMethod(
+                            packageManager,
+                            "getPackageInfo",
+                            packageName,
+                            0L,
+                            userId,
+                        )
+                            ?: Reflect.bindMethod(
+                                packageManager,
+                                "getPackageInfo",
+                                packageName,
+                                0,
+                                userId,
+                            )
                             ?: error("No supported getPackageInfo signature")
                     getPackageInfo() as? PackageInfo ?: return@forEach
                 }
@@ -326,10 +341,10 @@ class LocalSystemService(private val context: Context) : SystemServiceClient {
     override fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> {
         if (userIds.isNotEmpty() && currentUserId !in userIds) return emptyList()
         return runCatching {
-                context.packageManager.getInstalledPackages(0).mapNotNull { info ->
-                    info.applicationInfo?.let { info.wrapped() }
-                }
+            context.packageManager.getInstalledPackages(0).mapNotNull { info ->
+                info.applicationInfo?.let { info.wrapped() }
             }
+        }
             .getOrElse {
                 Log.Android.e("Failed to query installed packages: ${it.message}", it)
                 emptyList()

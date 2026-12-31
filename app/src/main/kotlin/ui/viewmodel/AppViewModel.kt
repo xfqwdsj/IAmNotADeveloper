@@ -270,17 +270,17 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
                 appFilteredMethodsFlow,
             ) { appList, databaseList, sortMethod, filteredMethods ->
                 withContext(Dispatchers.IO) {
-                        val filters = filteredMethods.subtract(AppFilter.groupingEntries)
-                        ((if (AppFilter.Configured !in filteredMethods) {
-                            databaseList.asSequence().processed(sortMethod, filters)
-                        } else emptyList()) to
-                            (if (AppFilter.Unconfigured !in filteredMethods) {
-                                appList
-                                    .subtract(databaseList)
-                                    .asSequence()
-                                    .processed(sortMethod, filters)
-                            } else emptyList()))
-                    }
+                    val filters = filteredMethods.subtract(AppFilter.groupingEntries)
+                    ((if (AppFilter.Configured !in filteredMethods) {
+                        databaseList.asSequence().processed(sortMethod, filters)
+                    } else emptyList()) to
+                        (if (AppFilter.Unconfigured !in filteredMethods) {
+                            appList
+                                .subtract(databaseList)
+                                .asSequence()
+                                .processed(sortMethod, filters)
+                        } else emptyList()))
+                }
             }
             .stateIn(
                 viewModelScope,
@@ -331,19 +331,19 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
 
     fun updateUsers() {
         refreshUsersJob?.cancel()
-        refreshUsersJob =
-            viewModelScope.launch {
-                remoteService = withContext(Dispatchers.IO) { application.remoteSystemService }
-                val refreshed = queryService(emptyList()) { queryUsers() }.ifEmpty {
-                    listOf(currentUser)
-                }
-                _users = refreshed
-                val selection =
-                    refreshed.firstOrNull { it.id == selectedUser.id } ?: refreshed.first()
-                if (selection != selectedUser) selectedUser = selection
-                updateAppList()
-                withContext(Dispatchers.IO) { ScopeController.sync(ScopeController.frameworkScope) }
-            }
+        refreshUsersJob = viewModelScope.launch {
+            remoteService = withContext(Dispatchers.IO) { application.remoteSystemService }
+            val refreshed =
+                queryService(emptyList()) { queryUsers() }
+                    .ifEmpty {
+                        listOf(currentUser)
+                    }
+            _users = refreshed
+            val selection = refreshed.firstOrNull { it.id == selectedUser.id } ?: refreshed.first()
+            if (selection != selectedUser) selectedUser = selection
+            updateAppList()
+            withContext(Dispatchers.IO) { ScopeController.sync(ScopeController.frameworkScope) }
+        }
     }
 
     private suspend fun <T> queryService(default: T, query: SystemServiceClient.() -> T): T {

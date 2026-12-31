@@ -1,9 +1,9 @@
 package top.ltfan.notdeveloper.ui.composable
 
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +32,7 @@ import top.ltfan.notdeveloper.configuration.DetectionConfiguration
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.detection.DetectionMethod
 import top.ltfan.notdeveloper.log.Log
+import top.ltfan.notdeveloper.ui.theme.groupedListItemColors
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
 
 @Composable
@@ -111,10 +111,11 @@ fun DetectionItem(
                 },
             )
         }
-        ListItem(
+        SegmentedListItem(
             onClick = cycle,
             enabled = canEdit,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            shapes = shapes,
+            colors = groupedListItemColors(),
             supportingContent = {
                 Text(
                     if (saveFailed) stringResource(R.string.configuration_save_failed)

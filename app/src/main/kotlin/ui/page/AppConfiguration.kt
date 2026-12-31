@@ -3,15 +3,13 @@ package top.ltfan.notdeveloper.ui.page
 import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -30,10 +27,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.ltfan.m3x.material.Card
-import top.ltfan.m3x.material.ProvidePlainMaterialRendering
+import top.ltfan.m3x.compose.foundation.GroupedLazyColumn
+import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
+import top.ltfan.m3x.compose.foundation.item
 import top.ltfan.m3x.material.overlay.IconButtonWithTooltip
 import top.ltfan.m3x.material.overlay.OverlayDialog
+import top.ltfan.m3x.material.segmentedListGroup
 import top.ltfan.m3x.overlay.OverlayNavigationTransition
 import top.ltfan.notdeveloper.R
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
@@ -56,19 +55,17 @@ fun AppViewModel.AppConfiguration(navigationTransition: OverlayNavigationTransit
         visible = { currentConfiguringPackageInfo == packageInfo },
         navigationTransition = navigationTransition,
         navigationContentKey = packageInfo,
+        sharedClipShape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = Modifier.widthIn(min = 280.dp, max = 560.dp).fillMaxWidth(),
     ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp).semantics {
-                paneTitle = title
-            },
+        GroupedLazyColumn(
+            modifier = Modifier.fillMaxWidth().semantics { paneTitle = title },
+            contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            Header(packageInfo)
-            ProvidePlainMaterialRendering {
-                AppListItem(packageInfo = packageInfo)
-                ConfigurationOptions(packageInfo)
-            }
+            item { Header(packageInfo) }
+            item { AppListItem(packageInfo = packageInfo) }
+            configurationOptions(packageInfo)
         }
     }
 }
@@ -125,52 +122,45 @@ private fun Header(packageInfo: PackageInfoWrapper) {
     }
 }
 
-@Composable
 context(viewModel: AppViewModel)
-private fun ConfigurationOptions(packageInfo: PackageInfoWrapper) {
+private fun GroupedLazyListScope.configurationOptions(packageInfo: PackageInfoWrapper) {
     if (packageInfo.info.getAppId() < 10000) {
-        Text(
-            stringResource(R.string.configuration_system_core),
-            Modifier.padding(24.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        item {
+            Text(
+                stringResource(R.string.configuration_system_core),
+                Modifier.padding(24.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         return
     }
-    Text(
-        stringResource(R.string.configuration_java_only),
-        Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     if (viewModel.forceGlobalSettings) {
-        Text(
-            stringResource(R.string.configuration_forced),
-            Modifier.padding(horizontal = 24.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        item {
+            Text(
+                stringResource(R.string.configuration_forced),
+                Modifier.padding(horizontal = 24.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
+    val listItemModifier = Modifier.padding(horizontal = 16.dp)
     DetectionCategory.values
         .filter { it.methods.any { method -> method is DetectionMethod.SettingsMethod } }
         .forEach { category ->
-            Text(
-                stringResource(category.labelResId),
-                Modifier.padding(24.dp),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Card(
-                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                backdrop = false,
-            ) {
-                category.methods.filterIsInstance<DetectionMethod.SettingsMethod>().forEach { method
-                    ->
+            segmentedListGroup {
+                header(modifier = { listItemModifier }) {
+                    Text(stringResource(category.labelResId))
+                }
+                items(category.methods.filterIsInstance<DetectionMethod.SettingsMethod>()) {
+                    method,
+                    shapes ->
                     DetectionItem(
                         method = method,
                         packageInfo = packageInfo,
                         testTrigger = viewModel.globalDetectionTestTrigger,
                         enabled = viewModel.isConfigurationReady && !viewModel.forceGlobalSettings,
+                        modifier = listItemModifier,
+                        shapes = shapes,
                     )
                 }
             }

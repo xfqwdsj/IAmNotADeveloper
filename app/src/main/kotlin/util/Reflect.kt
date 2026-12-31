@@ -31,8 +31,7 @@ object Reflect {
         val method =
             candidates(obj.javaClass, name)
                 .firstOrNull { it.parameterCount == args.size && it.parameterTypes.matches(args) }
-                ?.apply { isAccessible = true }
-                ?: return null
+                ?.apply { isAccessible = true } ?: return null
         return { method.invoke(obj, *args) }
     }
 
@@ -86,7 +85,8 @@ object Reflect {
     private fun Array<Class<*>>.matches(args: Array<out Any?>): Boolean = indices.all { index ->
         val type = this[index]
         val arg = args[index]
-        if (arg == null) !type.isPrimitive else type.isInstance(arg) || type.boxed() == arg.javaClass
+        if (arg == null) !type.isPrimitive
+        else type.isInstance(arg) || type.boxed() == arg.javaClass
     }
 
     private fun Class<*>.boxed(): Class<*> =

@@ -8,12 +8,16 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusable
@@ -34,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,6 +71,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
@@ -77,8 +83,10 @@ import top.ltfan.m3x.backdrop.BackdropLayerHandle
 import top.ltfan.m3x.backdrop.captureBackdrop
 import top.ltfan.m3x.backdrop.rememberBackdropLayer
 import top.ltfan.m3x.backdrop.rememberStackedBackdropLayer
+import top.ltfan.m3x.compose.animation.AnimatedContentWithBlur
 import top.ltfan.m3x.compose.animation.AnimatedVisibilityWithBlur
 import top.ltfan.m3x.compose.animation.FocusRequestingEffect
+import top.ltfan.m3x.compose.animation.core.withDefaultVisibilityThreshold
 import top.ltfan.m3x.compose.foundation.GroupedLazyColumn
 import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
 import top.ltfan.m3x.compose.foundation.GroupedLazyListState
@@ -412,7 +420,7 @@ object Apps : Main() {
                         contentPadding = contentPadding,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(users.size, { it }) { index ->
+                        items(users.size, { users[it].id }) { index ->
                             val user = users[index]
                             val selected = selectedUser == user
 
@@ -420,9 +428,8 @@ object Apps : Main() {
                                 selected = selected,
                                 onClick = { selectedUser = user },
                                 label = { Text(user.name.getString()) },
-                                leadingIcon = {
-                                    if (selected) Icon(painterResource(R.drawable.check_24px), null)
-                                },
+                                leadingIcon = { UserSelectionCheckmark(selected) },
+                                horizontalArrangement = FilterChipDefaults.horizontalArrangement(),
                                 modifier =
                                     Modifier.run {
                                             if (index == 0) {
@@ -443,6 +450,45 @@ object Apps : Main() {
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun UserSelectionCheckmark(selected: Boolean) {
+        val motion = MaterialTheme.motionScheme
+        AnimatedVisibilityWithBlur(
+            visible = selected,
+            enterSpec =
+                remember(motion) {
+                    motion.slowEffectsSpec<Float>().withDefaultVisibilityThreshold(0.01f)
+                },
+            exitSpec =
+                remember(motion) {
+                    motion.fastEffectsSpec<Float>().withDefaultVisibilityThreshold(0.01f)
+                },
+            maxRadius = 8.dp,
+            enter =
+                remember(motion) {
+                    expandHorizontally(
+                        animationSpec =
+                            motion
+                                .fastSpatialSpec<IntSize>()
+                                .withDefaultVisibilityThreshold(IntSize.VisibilityThreshold),
+                        clip = false,
+                    )
+                },
+            exit =
+                remember(motion) {
+                    shrinkHorizontally(
+                        animationSpec =
+                            motion
+                                .fastEffectsSpec<IntSize>()
+                                .withDefaultVisibilityThreshold(IntSize.VisibilityThreshold),
+                        clip = false,
+                    )
+                },
+        ) {
+            Icon(painterResource(R.drawable.check_24px), contentDescription = null)
         }
     }
 
@@ -584,15 +630,7 @@ object Apps : Main() {
                             selected = selected,
                             onClick = { appSortMethod = it },
                             label = { Text(stringResource(it.labelRes)) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(
-                                        if (selected) R.drawable.check_24px
-                                        else R.drawable.remove_24px,
-                                    ),
-                                    null,
-                                )
-                            },
+                            leadingIcon = { FilterSelectionIcon(selected) },
                         )
                     }
                 }
@@ -621,15 +659,7 @@ object Apps : Main() {
                                 }
                         },
                         label = { Text(stringResource(AppFilter.All.labelRes)) },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(
-                                    if (allSelected) R.drawable.check_24px
-                                    else R.drawable.remove_24px,
-                                ),
-                                null,
-                            )
-                        },
+                        leadingIcon = { FilterSelectionIcon(allSelected) },
                     )
                     AppFilter.toggleableEntries.forEach {
                         val selected = !appFilteredMethods.contains(it)
@@ -643,20 +673,34 @@ object Apps : Main() {
                                 }
                             },
                             label = { Text(stringResource(it.labelRes)) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(
-                                        if (selected) R.drawable.check_24px
-                                        else R.drawable.remove_24px,
-                                    ),
-                                    null,
-                                )
-                            },
+                            leadingIcon = { FilterSelectionIcon(selected) },
                         )
                     }
                 }
                 Spacer(Modifier.height(64.dp))
             }
+        }
+    }
+
+    @Composable
+    private fun FilterSelectionIcon(selected: Boolean) {
+        val motion = MaterialTheme.motionScheme
+        AnimatedContentWithBlur(
+            targetState = selected,
+            enterSpec = motion.defaultEffectsSpec(),
+            exitSpec = motion.fastEffectsSpec(),
+            maxRadius = 8.dp,
+            transitionSpec = {
+                scaleIn(
+                    animationSpec = motion.defaultEffectsSpec(),
+                    initialScale = 0.92f,
+                ) togetherWith ExitTransition.None using null
+            },
+        ) { checked ->
+            Icon(
+                painterResource(if (checked) R.drawable.check_24px else R.drawable.remove_24px),
+                contentDescription = null,
+            )
         }
     }
 
