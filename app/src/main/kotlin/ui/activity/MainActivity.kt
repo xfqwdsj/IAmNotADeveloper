@@ -1,5 +1,7 @@
 package top.ltfan.notdeveloper.ui.activity
 
+import android.R as AndroidR
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -42,6 +44,7 @@ import top.ltfan.m3x.material.FloatingBottomBar
 import top.ltfan.m3x.material.item
 import top.ltfan.m3x.overlay.OverlayHost
 import top.ltfan.m3x.overlay.OverlayHostState
+import top.ltfan.notdeveloper.R
 import top.ltfan.notdeveloper.application.NotDevApplication
 import top.ltfan.notdeveloper.ui.page.Main
 import top.ltfan.notdeveloper.ui.theme.IAmNotADeveloperTheme
@@ -50,6 +53,9 @@ import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
 import top.ltfan.notdeveloper.util.isMiui
 
 class MainActivity : ComponentActivity() {
+    private val isConfigurationOwner: Boolean
+        get() = (application as NotDevApplication).isConfigurationOwner
+
     private val viewModel: AppViewModel by viewModels {
         viewModelFactory {
             addInitializer(AppViewModel::class) {
@@ -60,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.onResume()
+        if (isConfigurationOwner) viewModel.onResume()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,6 +84,17 @@ class MainActivity : ComponentActivity() {
             )
         }
         super.onCreate(savedInstanceState)
+        if (!isConfigurationOwner) {
+            // The system dialog can explain the owner-only entry before creating Compose content
+            // or a configuration ViewModel backed by the secondary user's local database.
+            AlertDialog.Builder(this)
+                .setTitle(R.string.app_name)
+                .setMessage(R.string.configuration_owner_only)
+                .setPositiveButton(AndroidR.string.ok) { _, _ -> finish() }
+                .setOnCancelListener { finish() }
+                .show()
+            return
+        }
         splash.setKeepOnScreenCondition { !viewModel.storesReady }
 
         setContent {

@@ -1,4 +1,5 @@
 <resources>
+    <string name="configuration_owner_only">Abra este aplicativo como o usuário proprietário do dispositivo para gerenciar as configurações de todos os usuários do Android.</string>
     <string name="configuration_java_only">Personalize as configurações para este aplicativo e usuário do Android. Toque para alternar: herdar → ocultar → não ocultar. Propriedades do sistema não permitem ajustes por aplicativo.</string>
     <string name="configuration_forced">As configurações globais são obrigatórias. Os ajustes do aplicativo são preservados e voltarão a valer quando essa opção for desativada.</string>
     <string name="configuration_inherit">Herdar padrão (%1$s)</string>

@@ -6,12 +6,16 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.os.Binder
 import android.os.Bundle
+import android.os.IBinder
+import android.os.Parcel
+import android.os.Parcelable
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.github.kr328.kaidl.BinderInterface
+import kotlinx.parcelize.Parcelize
 import top.ltfan.notdeveloper.BuildConfig
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.data.UserInfo
@@ -27,7 +31,6 @@ import top.ltfan.notdeveloper.provider.SystemServiceProvider
 import top.ltfan.notdeveloper.provider.getInterfaceOrNull
 import top.ltfan.notdeveloper.util.Reflect
 import top.ltfan.notdeveloper.util.clearBinderCallingIdentity
-import top.ltfan.notdeveloper.util.getUserId
 
 const val CallMethodNotify = "NOTIFY"
 const val BundleExtraType = "type"
@@ -37,17 +40,64 @@ const val BundleExtraType = "type"
  * packages on behalf of the module app.
  */
 @BinderInterface
-interface SystemServiceInterface {
+interface SystemServiceTransport {
     fun queryUsers(userIds: List<Int> = emptyList()): List<UserInfo>
 
-    fun queryAppsByUserId(userIds: List<Int> = emptyList()): List<PackageInfoWrapper>
+    fun openAppsByUserId(userIds: List<Int>): PackageListSnapshot
 
-    fun queryAppsByInfo(databaseList: List<ParcelablePackageInfo>): List<PackageInfoWrapper>
+    fun openAppsByInfo(databaseList: List<ParcelablePackageInfo>): PackageListSnapshot
 
     fun notifySettingChange(name: String, type: Int)
 }
 
-class SystemService(private val classLoader: ClassLoader) : SystemServiceInterface {
+@Parcelize
+data class PackageListSnapshot(val pages: IBinder, val size: Int) : Parcelable
+
+@BinderInterface
+interface PackageListPages {
+    fun readPage(offset: Int): List<PackageInfoWrapper>
+}
+
+private const val PackagePageSize = 32
+private const val PackagePageBytes = 128 * 1024
+
+private fun List<PackageInfoWrapper>.openSnapshot(): PackageListSnapshot {
+    val callerUid = Binder.getCallingUid()
+    val pages = object : PackageListPages {
+        override fun readPage(offset: Int): List<PackageInfoWrapper> {
+            check(Binder.getCallingUid() == callerUid) { "Package snapshot belongs to a different UID" }
+            require(offset in indices)
+            val parcel = Parcel.obtain()
+            try {
+                var end = offset
+                val limit = minOf(offset + PackagePageSize, size)
+                while (end < limit) {
+                    this@openSnapshot[end].writeToParcel(parcel, 0)
+                    if (parcel.dataSize() > PackagePageBytes) break
+                    end++
+                }
+                check(end > offset) { "Package info exceeds the transport page limit" }
+                return subList(offset, end)
+            } finally {
+                parcel.recycle()
+            }
+        }
+    }
+    return PackageListSnapshot(pages.wrap(), size)
+}
+
+private fun PackageListSnapshot.readAll(): List<PackageInfoWrapper> = buildList(size) {
+    val reader = pages.unwrap(PackageListPages::class)
+    while (this.size < this@readAll.size) {
+        val page = reader.readPage(this.size)
+        check(page.isNotEmpty() && page.size <= this@readAll.size - this.size) {
+            "Invalid package snapshot page"
+        }
+        addAll(page)
+    }
+}
+
+class SystemService(private val classLoader: ClassLoader) : SystemServiceTransport {
     override fun queryUsers(userIds: List<Int>): List<UserInfo> {
         val identity =
             "${SystemService::class.qualifiedName}.${::queryUsers.name}(${userIds.joinToString()})"
@@ -71,7 +121,10 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
         }
     }
 
-    override fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> {
+    override fun openAppsByUserId(userIds: List<Int>): PackageListSnapshot =
+        queryAppsByUserId(userIds).openSnapshot()
+
+    private fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> {
         val identity =
             "${SystemService::class.qualifiedName}.${::queryAppsByUserId.name}(${userIds.joinToString()})"
         callingApplication(identity) ?: return emptyList()
@@ -104,7 +157,10 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
             .toList()
     }
 
-    override fun queryAppsByInfo(
+    override fun openAppsByInfo(databaseList: List<ParcelablePackageInfo>): PackageListSnapshot =
+        queryAppsByInfo(databaseList).openSnapshot()
+
+    private fun queryAppsByInfo(
         databaseList: List<ParcelablePackageInfo>,
     ): List<PackageInfoWrapper> {
         val identity =
@@ -205,10 +261,18 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceInterfa
     }
 }
 
-val SystemServiceInterface.client
-    inline get() = SystemServiceClient(this)
+val SystemServiceTransport.client
+    get() = SystemServiceClient(this)
 
-interface SystemServiceClient : SystemServiceInterface {
+interface SystemServiceClient {
+    fun queryUsers(userIds: List<Int>): List<UserInfo>
+
+    fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper>
+
+    fun queryAppsByInfo(databaseList: List<ParcelablePackageInfo>): List<PackageInfoWrapper>
+
+    fun notifySettingChange(name: String, type: Int)
+
     fun queryUsers(vararg userId: Int) = queryUsers(userId.toList())
 
     fun queryUser(userId: Int) = queryUsers(listOf(userId)).firstOrNull()
@@ -231,40 +295,55 @@ interface SystemServiceClient : SystemServiceInterface {
     }
 }
 
-fun SystemServiceClient(service: SystemServiceInterface): SystemServiceClient =
-    object : SystemServiceClient, SystemServiceInterface by service {}
+private fun SystemServiceClient(service: SystemServiceTransport): SystemServiceClient =
+    object : SystemServiceClient {
+        override fun queryUsers(userIds: List<Int>) = service.queryUsers(userIds)
+
+        override fun queryAppsByUserId(userIds: List<Int>) =
+            service.openAppsByUserId(userIds).readAll()
+
+        override fun queryAppsByInfo(databaseList: List<ParcelablePackageInfo>) =
+            databaseList.chunked(PackagePageSize).flatMap { service.openAppsByInfo(it).readAll() }
+
+        override fun notifySettingChange(name: String, type: Int) =
+            service.notifySettingChange(name, type)
+    }
 
 /**
  * In-process fallback used while the system server service is not reachable. It serves the current
  * user and its installed packages.
  */
 class LocalSystemService(private val context: Context) : SystemServiceClient {
+    private val currentUserId: Int
+        get() = context.applicationInfo.uid / 100_000
+
     override fun queryUsers(userIds: List<Int>): List<UserInfo> {
-        val user =
-            UserInfo(
-                context.packageManager.getPackageInfo(context.packageName, 0).getUserId(),
-                UserInfoName.Current,
-                0,
-            )
-        return if (userIds.isEmpty()) listOf(user) else listOf(user).filter { it.id in userIds }
+        val user = UserInfo(currentUserId, UserInfoName.Current, 0)
+        return if (userIds.isEmpty() || user.id in userIds) listOf(user) else emptyList()
     }
 
     @SuppressLint("QueryPermissionsNeeded")
-    override fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> = runCatching {
-        context.packageManager.getInstalledPackages(0).mapNotNull { info ->
-            info.applicationInfo?.let { info.wrapped() }
-        }
+    override fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper> {
+        if (userIds.isNotEmpty() && currentUserId !in userIds) return emptyList()
+        return runCatching {
+                context.packageManager.getInstalledPackages(0).mapNotNull { info ->
+                    info.applicationInfo?.let { info.wrapped() }
+                }
+            }
+            .getOrElse {
+                Log.Android.e("Failed to query installed packages: ${it.message}", it)
+                emptyList()
+            }
     }
-        .getOrElse {
-            Log.Android.e("Failed to query installed packages: ${it.message}", it)
-            emptyList()
-        }
 
     override fun queryAppsByInfo(
         databaseList: List<ParcelablePackageInfo>,
     ): List<PackageInfoWrapper> = databaseList.mapNotNull { entry ->
-        runCatching { context.packageManager.getPackageInfo(entry.packageName, 0).wrapped() }
+        if (entry.userId != currentUserId) return@mapNotNull null
+        runCatching { context.packageManager.getPackageInfo(entry.packageName, 0) }
             .getOrNull()
+            ?.takeIf { it.applicationInfo?.uid?.rem(100_000) == entry.appId }
+            ?.wrapped()
     }
 
     override fun notifySettingChange(name: String, type: Int) {
@@ -275,7 +354,7 @@ class LocalSystemService(private val context: Context) : SystemServiceClient {
 val Context.remoteSystemService: SystemServiceClient?
     get() = runCatching {
         contentResolver.getInterfaceOrNull(SystemServiceProvider) { binder ->
-            if (binder.isBinderAlive) binder.unwrap(SystemServiceInterface::class).client else null
+            if (binder.isBinderAlive) binder.unwrap(SystemServiceTransport::class).client else null
         }
     }
         .onFailure { Log.Android.e("Failed to get SystemService: ${it.message}", it) }

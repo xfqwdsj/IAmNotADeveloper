@@ -1,4 +1,5 @@
 <resources>
+    <string name="configuration_owner_only">请切换到系统机主用户后打开本应用，以管理所有 Android 用户的配置。</string>
     <string name="configuration_java_only">为此应用及Android用户单独设置。系统属性不支持应用级覆盖。</string>
     <string name="configuration_forced">当前强制使用全局设置。应用覆盖值会保留，关闭强制后恢复生效。</string>
     <string name="configuration_inherit">继承默认（%1$s）</string>

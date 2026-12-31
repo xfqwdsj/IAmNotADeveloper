@@ -1,4 +1,5 @@
 <resources>
+    <string name="configuration_owner_only">Open this app as the device owner to manage settings for all Android users.</string>
     <string name="configuration_java_only">Customize settings for this app and Android user. Tap to cycle: inherit → hide → do not hide. Per-app system property overrides are not supported.</string>
     <string name="configuration_forced">Global settings are enforced. Your app overrides are preserved and will apply when enforcement is turned off.</string>
     <string name="configuration_inherit">Inherit default (%1$s)</string>

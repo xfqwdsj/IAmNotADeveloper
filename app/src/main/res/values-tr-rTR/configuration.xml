@@ -1,4 +1,5 @@
 <resources>
+    <string name="configuration_owner_only">Tüm Android kullanıcılarının ayarlarını yönetmek için bu uygulamayı cihaz sahibi kullanıcı olarak açın.</string>
     <string name="configuration_java_only">Bu uygulama ve Android kullanıcısı için ayarları özelleştirin. Dokunarak sırayla seçin: devral → gizle → gizleme. Sistem özellikleri uygulama bazında değiştirilemez.</string>
     <string name="configuration_forced">Genel ayarlar zorunlu olarak uygulanıyor. Uygulama ayarları korunur ve bu seçenek kapatıldığında yeniden geçerli olur.</string>
     <string name="configuration_inherit">Varsayılanı devral (%1$s)</string>

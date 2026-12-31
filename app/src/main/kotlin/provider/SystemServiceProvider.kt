@@ -10,11 +10,11 @@ import android.os.SystemClock
 import top.ltfan.notdeveloper.BuildConfig
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.log.invalidPackage
-import top.ltfan.notdeveloper.service.SystemServiceInterface
+import top.ltfan.notdeveloper.service.SystemServiceTransport
 import top.ltfan.notdeveloper.service.wrap
 import top.ltfan.notdeveloper.util.Reflect
 
-class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() {
+class SystemServiceProvider(service: SystemServiceTransport) : BinderProvider() {
     override val binder: IBinder = service.wrap()
 
     companion object : BinderProvider.Companion {
@@ -64,7 +64,7 @@ class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() 
                     uid = Process.SYSTEM_UID
                     flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
                 }
-            val providerInfo = info.apply {
+            val providerInfo = ProviderInfo(info).apply {
                 processName = "system_server"
                 this.applicationInfo = applicationInfo
             }
@@ -80,10 +80,25 @@ class SystemServiceProvider(service: SystemServiceInterface) : BinderProvider() 
                     true,
                 )
 
-            provider.attachInfo(application, providerInfo)
-            val iContentProvider = Reflect.callMethod(provider, "getIContentProvider")
-            Reflect.setObjectField(record, "provider", iContentProvider)
+            // We intercept before AMS enters its own provider lookup, so it does not hold this lock.
+            return synchronized(ams) {
+                provider.attachInfo(application, providerInfo)
+                val iContentProvider = Reflect.callMethod(provider, "getIContentProvider")
+                Reflect.setObjectField(record, "provider", iContentProvider)
+                connectLocked(ams, helper, caller, record, callingUid, callingPackage, stable, userId)
+            }
+        }
 
+        private fun connectLocked(
+            ams: Any,
+            helper: Any,
+            caller: Any,
+            record: Any,
+            callingUid: Int,
+            callingPackage: String,
+            stable: Boolean,
+            userId: Int,
+        ): Any? {
             val getProcessRecord =
                 Reflect.bindMethod(ams, "getRecordForAppLOSP", caller)
                     ?: Reflect.bindMethod(ams, "getRecordForAppLocked", caller)

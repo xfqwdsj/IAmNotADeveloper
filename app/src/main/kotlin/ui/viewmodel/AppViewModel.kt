@@ -1,6 +1,7 @@
 package top.ltfan.notdeveloper.ui.viewmodel
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,11 +10,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -160,19 +163,26 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
 
     private var remoteService: SystemServiceClient? by mutableStateOf(null)
     private val localService = LocalSystemService(app)
-    private val service: SystemServiceClient
-        get() = remoteService ?: localService
+    private var refreshUsersJob: Job? = null
 
     val isSystemServiceConnected: Boolean
         get() = remoteService != null
 
     val myPackageInfo =
-        application.packageManager.getPackageInfo(BuildConfig.APPLICATION_ID, 0).wrapped()
+        PackageInfo()
+            .apply {
+                packageName = BuildConfig.APPLICATION_ID
+                applicationInfo = application.applicationInfo
+                versionName = BuildConfig.VERSION_NAME
+                setLongVersionCode(BuildConfig.VERSION_CODE.toLong())
+            }
+            .wrapped()
 
     val packageInfoConfiguringTransitionState = SeekableTransitionState<PackageInfoWrapper?>(null)
     var currentConfiguringPackageInfo by mutableStateOf<PackageInfoWrapper?>(null)
 
-    private var _users by mutableStateOf(queryUsers())
+    private val currentUser = UserInfo.current.copy(id = myPackageInfo.info.getUserId())
+    private var _users by mutableStateOf(listOf(currentUser))
     val users
         get() = _users
 
@@ -225,22 +235,17 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
 
     suspend fun queryAppList(userInfo: UserInfo = selectedUser): Set<PackageInfoWrapper> {
         _isAppListUpdating = true
-        val list =
-            withContext(Dispatchers.IO) {
-                    service.queryApps(userInfo.id).ifEmpty { null }?.toSet()
-                }
-                .also {
-                    if (it == null) {
-                        _isAppListError = true
-                        viewModelScope.launch { appListErrorSnackbarTrigger.emit(Unit) }
-                        Log.Android.w(
-                            "Failed to query apps for user ${userInfo.id}, service may not be connected",
-                        )
-                    } else {
-                        _isAppListError = false
-                    }
-                }
-        return list ?: setOf(myPackageInfo)
+        try {
+            val list = queryService(emptyList()) { queryApps(userInfo.id) }
+            _isAppListError = list.isEmpty() && remoteService == null
+            if (_isAppListError) {
+                viewModelScope.launch { appListErrorSnackbarTrigger.emit(Unit) }
+                if (userInfo.id == currentUser.id) return setOf(myPackageInfo)
+            }
+            return list.toSet()
+        } finally {
+            _isAppListUpdating = false
+        }
     }
 
     fun updateAppList() {
@@ -275,9 +280,6 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
                                     .asSequence()
                                     .processed(sortMethod, filters)
                             } else emptyList()))
-                    }
-                    .also {
-                        _isAppListUpdating = false
                     }
             }
             .stateIn(
@@ -323,27 +325,47 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
 
     context(context: Context)
     fun onResume() {
-        connectService()
+        updateUsers()
         test()
     }
 
-    context(context: Context)
-    fun connectService() {
-        remoteService = context.remoteSystemService
-        ScopeController.sync(ScopeController.frameworkScope)
-        updateUsers()
-        updateAppList()
+    fun updateUsers() {
+        refreshUsersJob?.cancel()
+        refreshUsersJob =
+            viewModelScope.launch {
+                remoteService = withContext(Dispatchers.IO) { application.remoteSystemService }
+                val refreshed = queryService(emptyList()) { queryUsers() }.ifEmpty {
+                    listOf(currentUser)
+                }
+                _users = refreshed
+                val selection =
+                    refreshed.firstOrNull { it.id == selectedUser.id } ?: refreshed.first()
+                if (selection != selectedUser) selectedUser = selection
+                updateAppList()
+                withContext(Dispatchers.IO) { ScopeController.sync(ScopeController.frameworkScope) }
+            }
     }
 
-    fun queryUsers() =
-        service.queryUsers().ifEmpty {
-            listOf(UserInfo.current.copy(id = myPackageInfo.info.getUserId()))
+    private suspend fun <T> queryService(default: T, query: SystemServiceClient.() -> T): T {
+        val remote = remoteService
+        if (remote != null) {
+            try {
+                return withContext(Dispatchers.IO) { remote.query() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.Android.w("System service query failed, using local package manager", e)
+                if (remoteService === remote) remoteService = null
+            }
         }
-
-    fun updateUsers() {
-        _users = queryUsers()
-        if (selectedUser in users) return
-        selectedUser = users.first()
+        return try {
+            withContext(Dispatchers.IO) { localService.query() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.Android.w("Local package manager query failed", e)
+            default
+        }
     }
 
     fun queryDatabaseList(userInfo: UserInfo? = null) =
@@ -356,10 +378,8 @@ class AppViewModel(app: NotDevApplication) : AndroidViewModel<NotDevApplication>
                     it.getPackageInfoFlow()
                 }
             }
-            .map { packages ->
-                withContext(Dispatchers.IO) {
-                    service.queryApps(packages).toSet()
-                }
+            .combine(snapshotFlow { remoteService }) { packages, _ ->
+                queryService(emptyList()) { queryApps(packages) }.toSet()
             }
 }
 

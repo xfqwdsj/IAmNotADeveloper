@@ -15,6 +15,9 @@ import top.ltfan.notdeveloper.datastore.AppListSettingsStore
 import top.ltfan.notdeveloper.settings.UiSettingsModelStore
 
 class NotDevApplication : Application() {
+    val isConfigurationOwner: Boolean
+        get() = applicationInfo.uid / 100_000 == 0
+
     val database by lazy { PackageSettingsDatabase.get() }
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +43,7 @@ class NotDevApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!isConfigurationOwner) return
         // Warm the stores up as early as possible.
         storeHost
         XposedServiceHelper.registerListener(ModuleService)
