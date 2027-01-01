@@ -1,0 +1,53 @@
+name: Bug fix
+description: Create a companion issue for a bug-fix PR; general bug reports are not accepted
+title: '[Bug fix] '
+labels: ['bug']
+assignees:
+  - xfqwdsj
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > This template is only for a companion Issue for a **bug-fix PR**. **General bug reports are not accepted.**
+  - type: checkboxes
+    id: bug_fix_scope
+    attributes:
+      label: Submission type confirmation
+      description: Confirm that this Issue is associated with a bug-fix PR.
+      options:
+        - label: This is a companion Issue for a bug-fix PR, not a general bug report.
+          required: true
+  - type: input
+    id: pr_url
+    attributes:
+      label: Pull request link
+      description: Provide the link or number of the corresponding bug-fix PR.
+      placeholder: 'e.g. https://github.com/xfqwdsj/IAmNotADeveloper/pull/123'
+    validations:
+      required: true
+  - type: textarea
+    id: bug_summary
+    attributes:
+      label: Bug description
+      description: Describe the bug being fixed and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: fix_summary
+    attributes:
+      label: Fix summary
+      description: Describe the main changes in the PR and how the bug is fixed.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Describe the tests, builds, or other verification performed.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Any other relevant information.

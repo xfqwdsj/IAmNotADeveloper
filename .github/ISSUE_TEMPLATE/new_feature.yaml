@@ -1,0 +1,58 @@
+name: New feature submission
+description: Create a companion issue for a feature PR; feature requests are not accepted
+title: '[Feature] '
+labels: ['enhancement']
+assignees:
+  - xfqwdsj
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > This template is only for a companion Issue for a **feature PR**. **Feature requests are not accepted.**
+  - type: checkboxes
+    id: feature_scope
+    attributes:
+      label: Submission type confirmation
+      description: Confirm that this Issue is associated with a feature PR.
+      options:
+        - label: This is a companion Issue for a feature PR, not a feature request.
+          required: true
+  - type: input
+    id: pr_url
+    attributes:
+      label: Pull request link
+      description: Provide the link or number of the corresponding feature PR.
+      placeholder: 'e.g. https://github.com/xfqwdsj/IAmNotADeveloper/pull/123'
+    validations:
+      required: true
+  - type: textarea
+    id: feature_summary
+    attributes:
+      label: Feature summary
+      description: Describe the feature being added and its use case.
+    validations:
+      required: true
+  - type: textarea
+    id: implementation_summary
+    attributes:
+      label: Implementation summary
+      description: Describe the main implementation approach and affected components.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and configuration notes
+      description: Describe any scope, permission, version-range, or configuration changes.
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Describe the tests, builds, or other verification performed.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Any other relevant information.

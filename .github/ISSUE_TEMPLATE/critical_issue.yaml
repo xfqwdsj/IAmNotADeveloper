@@ -1,0 +1,59 @@
+name: Critical issue report
+description: Report an issue within the current full support matrix that makes the device fail to boot or boot-loop
+title: '[Critical] '
+labels: ['bug']
+assignees:
+  - xfqwdsj
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Critical issue definition**
+        >
+        > Only reports within the **current full support matrix: Android 9-16 (API 28-36)** are accepted, and only when the issue causes abnormal device operation (**unable to boot, boot loop**).
+        >
+        > Android 17 (API 37) is only partially compatible and is not part of the current full support matrix. Issues outside this range, or issues that do not prevent booting or cause a boot loop, are not accepted as critical issues.
+  - type: checkboxes
+    id: severity_scope
+    attributes:
+      label: Critical issue scope confirmation
+      description: Confirm that this issue meets the definition above before submitting.
+      options:
+        - label: The device runs Android 9-16 (API 28-36), and this issue prevents the device from booting or causes a boot loop.
+          required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system details
+      description: Provide the device model, Android version/API, ROM and build, and Xposed framework and version.
+      placeholder: 'e.g. Pixel 8 / Android 15 (API 35) / stock ROM / LSPosed 2.x'
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptoms
+      description: Describe the failure to boot, boot loop, or other abnormal device behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Describe the steps to enable the module, configure scopes, reboot, and trigger the issue.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste logs if available. If the device cannot boot, describe how logs were or can be obtained, or provide logs after recovery.
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Any other relevant information.
