@@ -1,4 +1,5 @@
 import com.android.build.api.variant.HostTestBuilder
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -20,6 +21,8 @@ kotlin {
 
 android {
     val appId = "top.ltfan.notdeveloper"
+    val keyStoreFile = file("key.p12")
+    val keyPropertiesFile = file("key.properties")
 
     namespace = appId
     compileSdk {
@@ -29,21 +32,37 @@ android {
             }
     }
 
-    signingConfigs {
-        create("config") {
-            storeFile = file("key.jks")
-            storePassword = "keykey"
-            keyAlias = "keykey"
-            keyPassword = "keykey"
+    val releaseSigning =
+        if (keyStoreFile.exists() || keyPropertiesFile.exists()) {
+            check(keyStoreFile.isFile && keyPropertiesFile.isFile) {
+                "Release signing requires both app/key.p12 and app/key.properties"
+            }
+            val properties =
+                Properties().apply {
+                    keyPropertiesFile.inputStream().use { load(it) }
+                }
+            listOf("storePassword", "keyAlias", "keyPassword").forEach { name ->
+                check(!properties.getProperty(name).isNullOrBlank()) {
+                    "Missing release signing property: $name"
+                }
+            }
+            signingConfigs.create("release") {
+                storeFile = keyStoreFile
+                storeType = "PKCS12"
+                storePassword = properties.getProperty("storePassword")
+                keyAlias = properties.getProperty("keyAlias")
+                keyPassword = properties.getProperty("keyPassword")
+            }
+        } else {
+            null
         }
-    }
 
     defaultConfig {
         applicationId = appId
         minSdk = 28
         targetSdk = 37
-        versionName = "1.7.0"
-        versionCode = 13
+        versionName = "2.0.0"
+        versionCode = 14
     }
 
     buildTypes {
@@ -54,11 +73,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("config")
-        }
-
-        debug {
-            signingConfig = signingConfigs.getByName("config")
+            signingConfig = releaseSigning
         }
     }
 

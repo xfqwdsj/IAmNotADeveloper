@@ -15,3 +15,6 @@
 .cxx
 local.properties
 /.kotlin/
+/app/*.jks
+/app/*.p12
+/app/key.properties

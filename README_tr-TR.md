@@ -1,14 +1,18 @@
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/xfqwdsj/IAmNotADeveloper)
+[English](README.md) | [简体中文](README_zh-CN.md) | [Português (Brasil)](README_pt-BR.md) | **Türkçe**
 
-[简体中文](README.md) | [English](README_en.md) | [Português (Brasil)](README_pt-BR.md) | **Türkçe**
+> Bu çeviri bir büyük dil modeli (LLM) tarafından yapıldı ve henüz bir insan tarafından gözden geçirilmedi. Düzeltme önermek için [bir pull request açabilirsiniz](https://github.com/xfqwdsj/IAmNotADeveloper/compare?expand=1).
 
 # IAmNotADeveloper
 
-Android sistem geliştirici seçeneklerinin durumunu gizlemek için bir modül.
+Geliştirici değilmiş gibi davranın.
+
+## 2.0 sürümüne geçiş
+
+2.0 sürümü yeni bir imzalama anahtarı kullanır. Önceki anahtar herkese açık depoda bulunuyordu ve artık yayımlanan sürümlerde kullanılmıyor. 1.x sürümünden geçmek için eski sürümü kaldırın, 2.0'ı yükleyin, ardından modülü yeniden etkinleştirip kapsamını ayarlayın. Uygulamayı kaldırmak eski verileri siler. Saklamak istediğiniz ayarları önceden not edin.
 
 ## SSS
 
-### S: Modülü etkinleştirdim, ancak "Modül etkinleştirilmedi" diyor. Ne yapmalıyım?
+### S: Modül, geliştirici değilmiş gibi davranmaya hazır olup olmadığını anlayamıyor. Ne yapmalıyım?
 
 Sorun giderme adımları:
 
@@ -18,39 +22,23 @@ Sorun giderme adımları:
 4. İlgili bir sorun bulamazsanız, lütfen günlükleri yakalayın ve modül uygulamasının ekran görüntülerini alın, modülün tam durum kartının görünür olduğundan emin olun (bir ekran görüntüsüne sığmıyorsa, birden fazla kullanın).
 5. [Issues](https://github.com/xfqwdsj/IAmNotADeveloper/issues) bölümünde yeni bir sorun gönderin ve günlükleri yükleyin.
 
-### S: Modülün LSPosed'da aktif olduğunu nasıl teyit edebilirim?
-
-Aşağıdaki adımları izleyerek teyit edebilirsiniz:
-
-1. Herhangi bir yöntemle LSPosed Manager'ı başlatın.
-2. "Modüller" sayfasında "IAmNotADeveloper" modülünü bulun.
-3. "Modülü etkinleştir" düğmesinin açık olduğundan emin olun.
-
 ### S: Günlükleri nasıl yakalarım?
 
 Günlükleri aşağıdaki adımları izleyerek yakalayabilirsiniz:
 
-1. LSPosed Manager'ı herhangi bir yöntemle başlatın.
+1. Yöneticiyi açın.
 2. "Günlükler" sayfasında, sağ üst köşedeki "Kaydet" simge düğmesine dokunun.
 3. "İndirilenler" gibi uygun bir kaydetme konumu seçin ve dosya adını değiştirmeyin.
 4. "Kaydet" düğmesine dokunun.
 
-### S: Belirli bir uygulama için modülü etkinleştirdim, ancak uygulama çöküyor/hiçbir etkisi yok/bir dedektör uygulaması tarafından algılanıyor. Ne yapmalıyım?
+### S: Geliştirici değilmiş gibi davranıyorum ama kimse inanmıyor. Ne yapmalıyım?
 
-Bu modül, hedef uygulamaya doğrudan enjekte edilerek çalışır. Entegre enjeksiyon korumasına sahip uygulamalar için modül çalışmayabilir veya uygulamanın çalışmayı reddetmesine neden olabilir.
-
-Çözüm: Şu anda yok. Ayrıntılar için [Issue #104](https://github.com/xfqwdsj/IAmNotADeveloper/issues/104) sayfasına bakın. Lütfen sabırlı olun; şu anda bir ETA (Tahmini Varış Zamanı) yok. **Bu sorunla ilgili herhangi bir sorun göndermeyin; açıklama yapılmadan kapatılacaktır.**
+Bu konuyla ilgili bildirimler artık kabul edilmiyor. **Lütfen bu konuda bildirim açmayın. Açılan bildirimler doğrudan kapatılacaktır.**
 
 ## Katkıda Bulunma
 
 Eğer bu projeye kod katkısında bulunmak istiyorsanız, lütfen [CONTRIBUTING.md](CONTRIBUTING_tr-TR.md) dosyasına bakın.
 
-## Gizlilik Sözleşmesi
+## Gizlilik
 
-Bu uygulamanın "Test" işlevi, aşağıdaki sistem anahtarlarının durumunu alacaktır:
-
-- Geliştirici seçenekleri
-- USB hata ayıklama
-- Kablosuz hata ayıklama
-
-Ancak, bu uygulama sizinle ilgili herhangi bir bilgi toplamayacaktır.
+Bu uygulama size ait hiçbir bilgiyi göndermez.
