@@ -1,0 +1,13 @@
+<resources>
+    <string name="configuration_owner_only">Open this app as the device owner to manage settings for all Android users.</string>
+    <string name="configuration_forced">Global settings are enforced. Your app overrides are preserved and will apply when enforcement is turned off.</string>
+    <string name="configuration_inherit">Inherit default (%1$s)</string>
+    <string name="configuration_on">Hide</string>
+    <string name="configuration_off">Do not hide</string>
+    <string name="configuration_property_scope">These switches only affect system properties that apps in the module scope read through Android’s SystemProperties API. Native code that reads system properties directly still gets the original values.</string>
+    <string name="configuration_system_core">This app runs with a system identity. It continues to read the original settings so system features can work normally.</string>
+    <string name="configuration_save_failed">Save failed. Please try again.</string>
+    <string name="configuration_properties_unavailable">Connect the module framework to edit property switches.</string>
+    <string name="storage_read_failed">Cannot read saved settings.</string>
+    <string name="storage_retry">Retry</string>
+</resources>

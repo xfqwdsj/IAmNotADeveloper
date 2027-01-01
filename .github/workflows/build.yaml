@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,12 +30,34 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ runner.os }}-${{ hashFiles('**/*.gradle*') }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/buildSrc/**/*.kt') }}
+      - name: Write release signing files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          KEY_FILE: ${{ secrets.KEY_FILE }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          umask 077
+          printf '%s' "$KEY_FILE" | base64 --decode > app/key.p12
+          printf '%s' "$KEY_PROPERTIES" | base64 --decode > app/key.properties
+          test -s app/key.p12 && test -s app/key.properties
       - name: Build
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease
+      - name: Remove release signing files
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: rm -f app/key.p12 app/key.properties
       - name: Upload artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: NotDeveloper-${{ github.sha }}
           path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Upload unsigned PR artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotDeveloper-unsigned-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error

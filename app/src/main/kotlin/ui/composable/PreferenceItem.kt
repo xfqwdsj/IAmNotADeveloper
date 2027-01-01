@@ -1,48 +1,47 @@
 package top.ltfan.notdeveloper.ui.composable
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import top.ltfan.notdeveloper.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import top.ltfan.m3x.material.Switch
+import top.ltfan.notdeveloper.ui.theme.groupedListItemColors
 
 @Composable
 fun PreferenceItem(
-    @StringRes nameId: Int,
-    testResult: Boolean,
-    checked: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean,
+    value: Boolean,
+    onValueChange: (Boolean) -> Unit,
+    headlineContent: @Composable (() -> Unit),
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    overlineContent: @Composable (() -> Unit)? = null,
+    supportingContent: @Composable (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
+    shapes: ListItemShapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
 ) {
-    ListItem(
-        headlineContent = {
-            Text(stringResource(nameId))
-        },
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
-        leadingContent = {
-            if (testResult) {
-                Icon(
-                    painterResource(R.drawable.warning_24px),
-                    contentDescription = stringResource(R.string.test_result_on),
-                )
-            } else {
-                Icon(
-                    painterResource(R.drawable.check_24px),
-                    contentDescription = stringResource(R.string.test_result_off),
-                )
-            }
-        },
+    SegmentedListItem(
+        onClick = { onValueChange(!value) },
+        colors = groupedListItemColors(),
+        enabled = enabled,
+        modifier =
+            modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(value)
+            },
+        shapes = shapes,
+        overlineContent = overlineContent,
+        supportingContent = supportingContent,
+        leadingContent = leadingContent,
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+            Switch(checked = value, onCheckedChange = null, enabled = enabled)
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        headlineContent()
+    }
 }

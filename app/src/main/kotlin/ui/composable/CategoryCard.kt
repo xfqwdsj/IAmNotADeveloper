@@ -1,67 +1,33 @@
 package top.ltfan.notdeveloper.ui.composable
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import top.ltfan.notdeveloper.ModuleService
+import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
+import top.ltfan.m3x.material.segmentedListGroup
 import top.ltfan.notdeveloper.detection.DetectionCategory
-import top.ltfan.notdeveloper.detection.DetectionMethod
+import top.ltfan.notdeveloper.ui.viewmodel.DetectionState
 
-@Composable
-fun CategoryCard(
-    category: DetectionCategory,
-    testResults: SnapshotStateMap<DetectionMethod, Boolean>,
-    afterChange: () -> Unit,
-    isPreferencesReady: Boolean,
+fun GroupedLazyListScope.categoryCards(
+    state: DetectionState,
+    groups: List<DetectionCategory>,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            ),
-    ) {
-        Column {
-            Text(
-                text = stringResource(category.nameId),
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            category.methods.forEach { method ->
-                var pref by
-                    rememberBooleanSharedPreference(
-                        preferences = ModuleService.preferences,
-                        key = method.preferenceKey,
-                        defaultValue = true,
-                        afterSet = { afterChange() },
-                    )
-
-                val testResult = testResults[method] ?: false
-
-                PreferenceItem(
-                    nameId = method.nameId,
-                    testResult = testResult,
-                    checked = pref,
-                    onClick = { pref = !pref },
-                    enabled = isPreferencesReady,
+    groups.forEach { category ->
+        segmentedListGroup {
+            header(modifier = { modifier }) {
+                Text(stringResource(category.labelResId))
+            }
+            items(
+                items = category.methods,
+                key = { it.toString() },
+                contentType = { "detection-method" },
+            ) { method, shapes ->
+                DetectionItem(
+                    method = method,
+                    state = state,
+                    modifier = modifier,
+                    shapes = shapes,
                 )
             }
         }

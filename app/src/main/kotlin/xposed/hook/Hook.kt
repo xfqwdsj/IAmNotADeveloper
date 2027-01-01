@@ -25,7 +25,7 @@ sealed interface Hook {
 
     /** Creates the interceptor used for a single target [executable]. */
     context(module: Module)
-    fun interceptor(executable: Executable): Hooker
+    fun interceptor(executable: Executable, packageName: String): Hooker
 }
 
 /**
@@ -58,12 +58,8 @@ internal fun installAllMethods(
     return installed
 }
 
-/**
- * Whether the hook guarded by [preferenceKey] is enabled.
- *
- * The framework keeps remote preferences in sync with the module app, so reading them returns the
- * setting the module app stores. A `null` receiver means the framework delivers no remote
- * preferences; every hook then stays enabled, which the UI reports as "Preferences not working".
- */
-internal fun SharedPreferences?.isEnabled(preferenceKey: String): Boolean =
-    this?.getBoolean(preferenceKey, true) ?: true
+/** Property backend preferences. Framework Settings configuration is read through Binder. */
+internal fun SharedPreferences?.isEnabled(preferenceKey: String): Boolean {
+    val preferences = this ?: return true
+    return preferences.getBoolean(preferenceKey, true)
+}
