@@ -6,6 +6,10 @@
 
 Geliştirici değilmiş gibi davranın.
 
+## ADB erişimi için alternatif
+
+Yalnızca ADB erişimine ihtiyacınız varsa [AltDusB](https://github.com/LSPosed/AltDusB), ilgili Android sistem ayarları kapalıyken çalışan bağımsız bir ADB hizmeti sunar. Android 11 veya üzeri ve KernelSU 3.2.5 veya üzeri çalıştıran bir ARM64 cihaz gerektirir.
+
 ## 2.0 sürümüne geçiş
 
 2.0 sürümü yeni bir imzalama anahtarı kullanır. Önceki anahtar herkese açık depoda bulunuyordu ve artık yayımlanan sürümlerde kullanılmıyor. 1.x sürümünden geçmek için eski sürümü kaldırın, 2.0'ı yükleyin, ardından modülü yeniden etkinleştirip kapsamını ayarlayın. Uygulamayı kaldırmak eski verileri siler. Saklamak istediğiniz ayarları önceden not edin.

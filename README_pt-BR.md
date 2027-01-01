@@ -6,6 +6,10 @@
 
 Finja que você não é desenvolvedor.
 
+## Alternativa para acesso via ADB
+
+Se você só precisa de acesso via ADB, o [AltDusB](https://github.com/LSPosed/AltDusB) oferece um serviço ADB independente que funciona com as opções correspondentes do Android desativadas. Ele exige um dispositivo ARM64 com Android 11 ou posterior e KernelSU 3.2.5 ou posterior.
+
 ## Atualização para a versão 2.0
 
 A versão 2.0 usa uma nova chave de assinatura. A chave anterior ficava no repositório público e deixou de ser usada nas versões publicadas. Para atualizar da versão 1.x, desinstale a versão antiga, instale a 2.0 e, em seguida, reative o módulo e configure seu escopo novamente. A desinstalação apaga os dados do app, então anote as configurações que você quiser manter.

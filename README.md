@@ -4,6 +4,10 @@
 
 Pretend you're not a developer.
 
+## Alternative for ADB access
+
+If you only need ADB access, [AltDusB](https://github.com/LSPosed/AltDusB) provides an independent ADB service that runs with the corresponding Android system settings turned off. It requires an ARM64 device running Android 11 or later and KernelSU 3.2.5 or later.
+
 ## Upgrading to 2.0
 
 Version 2.0 uses a new release signing key. The previous key was stored in the public repository and has been retired. To upgrade from 1.x, uninstall the old version, install 2.0, then re-enable the module and set its scope again. Uninstalling clears the old app data, so make a note of any settings you want to keep.
