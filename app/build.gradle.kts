@@ -61,7 +61,7 @@ android {
         applicationId = appId
         minSdk = 28
         targetSdk = 37
-        versionName = "2.0.0"
+        versionName = "2.0.0-alpha01"
         versionCode = 14
     }
 
