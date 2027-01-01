@@ -14,9 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,8 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import top.ltfan.m3x.compose.foundation.GroupedLazyColumn
 import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
 import top.ltfan.m3x.compose.foundation.item
@@ -38,10 +33,10 @@ import top.ltfan.notdeveloper.R
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.detection.DetectionCategory
 import top.ltfan.notdeveloper.detection.DetectionMethod
-import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.ui.composable.AppListItem
 import top.ltfan.notdeveloper.ui.composable.DetectionItem
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
+import top.ltfan.notdeveloper.ui.viewmodel.DetectionState
 import top.ltfan.notdeveloper.util.getAppId
 
 @Composable
@@ -63,7 +58,15 @@ fun AppViewModel.AppConfiguration(navigationTransition: OverlayNavigationTransit
             modifier = Modifier.fillMaxWidth().semantics { paneTitle = title },
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            item { Header(packageInfo) }
+            item {
+                val app = packageInfo.toDatabaseInfo()
+                Header(detections.resetState(app)) {
+                    detections.clear(app) {
+                        if (currentConfiguringPackageInfo == packageInfo)
+                            currentConfiguringPackageInfo = null
+                    }
+                }
+            }
             item { AppListItem(packageInfo = packageInfo) }
             configurationOptions(packageInfo)
         }
@@ -71,12 +74,7 @@ fun AppViewModel.AppConfiguration(navigationTransition: OverlayNavigationTransit
 }
 
 @Composable
-context(viewModel: AppViewModel)
-private fun Header(packageInfo: PackageInfoWrapper) {
-    var clearing by remember(packageInfo) { mutableStateOf(false) }
-    var clearFailed by remember(packageInfo) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
+private fun Header(reset: DetectionState.Save?, onClear: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -88,7 +86,7 @@ private fun Header(packageInfo: PackageInfoWrapper) {
                 text = stringResource(R.string.title_apps_modal_configuration),
                 style = MaterialTheme.typography.headlineSmall,
             )
-            if (clearFailed)
+            if (reset == DetectionState.Save.Failed)
                 Text(
                     stringResource(R.string.configuration_save_failed),
                     color = MaterialTheme.colorScheme.error,
@@ -100,23 +98,7 @@ private fun Header(packageInfo: PackageInfoWrapper) {
                 painter = painterResource(R.drawable.clear_all_24px),
                 contentDescription = stringResource(R.string.action_apps_modal_configuration_clear),
             ) {
-                if (!clearing) {
-                    clearing = true
-                    clearFailed = false
-                    scope.launch {
-                        try {
-                            viewModel.configuration.clear(packageInfo.toDatabaseInfo())
-                            viewModel.currentConfiguringPackageInfo = null
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            clearFailed = true
-                            Log.Android.e("Failed to reset app configuration", e)
-                        } finally {
-                            clearing = false
-                        }
-                    }
-                }
+                if (reset != DetectionState.Save.Saving) onClear()
             }
         }
     }
@@ -134,7 +116,7 @@ private fun GroupedLazyListScope.configurationOptions(packageInfo: PackageInfoWr
         }
         return
     }
-    if (viewModel.forceGlobalSettings) {
+    if (viewModel.detections.forceGlobalSettings) {
         item {
             Text(
                 stringResource(R.string.configuration_forced),
@@ -157,8 +139,10 @@ private fun GroupedLazyListScope.configurationOptions(packageInfo: PackageInfoWr
                     DetectionItem(
                         method = method,
                         packageInfo = packageInfo,
-                        testTrigger = viewModel.globalDetectionTestTrigger,
-                        enabled = viewModel.isConfigurationReady && !viewModel.forceGlobalSettings,
+                        state = viewModel.detections,
+                        enabled =
+                            viewModel.detections.isConfigurationReady &&
+                                !viewModel.detections.forceGlobalSettings,
                         modifier = listItemModifier,
                         shapes = shapes,
                     )

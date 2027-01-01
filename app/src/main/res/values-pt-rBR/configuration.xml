@@ -4,8 +4,10 @@
     <string name="configuration_inherit">Herdar padrão (%1$s)</string>
     <string name="configuration_on">Ocultar</string>
     <string name="configuration_off">Não ocultar</string>
-    <string name="configuration_property_scope">Estes controles só afetam as propriedades do sistema que os aplicativos no escopo do módulo leem pela API SystemProperties do Android. O código nativo que lê essas propriedades diretamente continua recebendo os valores originais.</string>
+    <string name="configuration_property_scope">Estes controles só afetam a leitura de propriedades do sistema pela API SystemProperties do Android nos aplicativos incluídos no escopo do módulo. O código nativo que lê essas propriedades diretamente continua recebendo os valores originais.</string>
     <string name="configuration_system_core">Este aplicativo é executado com a identidade do sistema. Ele continua lendo os valores originais para que as funções do sistema operem normalmente.</string>
     <string name="configuration_save_failed">Falha ao salvar. Tente novamente.</string>
     <string name="configuration_properties_unavailable">Conecte a estrutura do módulo para alterar os controles de propriedades.</string>
+    <string name="storage_read_failed">Não foi possível ler as configurações salvas.</string>
+    <string name="storage_retry">Tentar novamente</string>
 </resources>

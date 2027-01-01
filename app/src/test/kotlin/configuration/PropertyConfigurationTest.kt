@@ -20,7 +20,7 @@ class PropertyConfigurationTest {
     @Test
     fun readingExistingSwitchDoesNotPublishOrOverwriteDefaults() = runBlocking {
         val memory = MemoryPreferences().apply { values["ro_debuggable"] = false }
-        val store = PropertyConfiguration({ memory.preferences }, {})
+        val store = PropertyConfiguration({ memory.preferences }, { _, _, _ -> })
         assertEquals(false, withTimeout(3.seconds) { store.observeKey("ro_debuggable").first() })
         assertEquals(0, memory.commits)
         assertEquals(true, withTimeout(3.seconds) { store.observeKey("new_property").first() })
@@ -35,7 +35,7 @@ class PropertyConfigurationTest {
                 values["ro_debuggable"] = false
                 values["adb_enabled"] = true
             }
-        val store = PropertyConfiguration({ memory.preferences }, {})
+        val store = PropertyConfiguration({ memory.preferences }, { _, _, _ -> })
         val values = Channel<Boolean?>(Channel.UNLIMITED)
         val job = launch { store.observeKey("ro_debuggable").collect { values.send(it) } }
         assertEquals(false, withTimeout(3.seconds) { values.receive() })
@@ -50,7 +50,7 @@ class PropertyConfigurationTest {
 
     @Test
     fun disconnectedPreferencesCannotBeEditedOrTreatedAsLoadedDefaults() = runBlocking {
-        val store = PropertyConfiguration({ null }, {})
+        val store = PropertyConfiguration({ null }, { _, _, _ -> })
         assertNull(withTimeout(3.seconds) { store.observeKey("ro_debuggable").first() })
         try {
             store.setKey("ro_debuggable", false)
@@ -62,7 +62,11 @@ class PropertyConfigurationTest {
     fun failedFrameworkCommitInvalidatesTheUnconfirmedLocalMap() = runBlocking {
         val memory = MemoryPreferences(commitSucceeds = false)
         var current: SharedPreferences? = memory.preferences
-        val store = PropertyConfiguration({ current }, { if (current === it) current = null })
+        val store =
+            PropertyConfiguration(
+                { current },
+                { prefs, _, _ -> if (current === prefs) current = null },
+            )
         try {
             store.setKey("ro_debuggable", false)
             fail("Failed commit must be reported")

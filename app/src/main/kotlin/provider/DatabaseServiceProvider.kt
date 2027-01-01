@@ -4,6 +4,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import top.ltfan.notdeveloper.BuildConfig
+import top.ltfan.notdeveloper.configuration.GenerationExtra
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.log.invalidPackage
 import top.ltfan.notdeveloper.service.DatabaseService
@@ -24,7 +25,9 @@ class DatabaseServiceProvider : BinderProvider() {
         if (packages.none { it in validPackages || it == BuildConfig.APPLICATION_ID }) {
             throw SecurityException("Only system components may read module configuration")
         }
-        return super.call(method, arg, extras)
+        return super.call(method, arg, extras)?.apply {
+            application.configuration.generation.memory?.let { putParcelable(GenerationExtra, it) }
+        }
     }
 
     companion object : BinderProvider.Companion {

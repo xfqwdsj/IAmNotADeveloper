@@ -8,4 +8,6 @@
     <string name="configuration_system_core">此应用以系统身份运行。为避免影响系统功能，模块会保留它读取到的原始设置值。</string>
     <string name="configuration_save_failed">保存失败，请重试。</string>
     <string name="configuration_properties_unavailable">连接模块框架后才能修改属性开关。</string>
+    <string name="storage_read_failed">无法读取已保存的设置。</string>
+    <string name="storage_retry">重试</string>
 </resources>

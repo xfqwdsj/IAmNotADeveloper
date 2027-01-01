@@ -8,4 +8,6 @@
     <string name="configuration_system_core">Bu uygulama sistem kimliğiyle çalışır. Sistem işlevlerinin normal çalışabilmesi için ayarların özgün değerlerini okumaya devam eder.</string>
     <string name="configuration_save_failed">Kaydedilemedi. Lütfen tekrar deneyin.</string>
     <string name="configuration_properties_unavailable">Özellik anahtarlarını değiştirmek için modül çerçevesini bağlayın.</string>
+    <string name="storage_read_failed">Kaydedilen ayarlar okunamadı.</string>
+    <string name="storage_retry">Tekrar dene</string>
 </resources>

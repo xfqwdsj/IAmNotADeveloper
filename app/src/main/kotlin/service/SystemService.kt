@@ -21,8 +21,6 @@ import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.data.UserInfo
 import top.ltfan.notdeveloper.data.UserInfoName
 import top.ltfan.notdeveloper.data.wrapped
-import top.ltfan.notdeveloper.database.PackageInfo as DatabasePackageInfo
-import top.ltfan.notdeveloper.database.ParcelablePackageInfo
 import top.ltfan.notdeveloper.detection.DetectionMethod
 import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.log.callingPackageNotFoundWhen
@@ -44,8 +42,6 @@ interface SystemServiceTransport {
     fun queryUsers(userIds: List<Int> = emptyList()): List<UserInfo>
 
     fun openAppsByUserId(userIds: List<Int>): PackageListSnapshot
-
-    fun openAppsByInfo(databaseList: List<ParcelablePackageInfo>): PackageListSnapshot
 
     fun notifySettingChange(name: String, type: Int)
 }
@@ -160,64 +156,6 @@ class SystemService(private val classLoader: ClassLoader) : SystemServiceTranspo
             .toList()
     }
 
-    override fun openAppsByInfo(databaseList: List<ParcelablePackageInfo>): PackageListSnapshot =
-        queryAppsByInfo(databaseList).openSnapshot()
-
-    private fun queryAppsByInfo(
-        databaseList: List<ParcelablePackageInfo>,
-    ): List<PackageInfoWrapper> {
-        val identity =
-            "${SystemService::class.qualifiedName}.${::queryAppsByInfo.name}(${databaseList.joinToString()})"
-        callingApplication(identity) ?: return emptyList()
-
-        val packageManager = packageManager()
-
-        return buildList {
-            databaseList.forEach { (packageName, userId, appId) ->
-                val info = clearBinderCallingIdentity {
-                    val getPackageInfo =
-                        Reflect.bindMethod(
-                            packageManager,
-                            "getPackageInfo",
-                            packageName,
-                            0L,
-                            userId,
-                        )
-                            ?: Reflect.bindMethod(
-                                packageManager,
-                                "getPackageInfo",
-                                packageName,
-                                0,
-                                userId,
-                            )
-                            ?: error("No supported getPackageInfo signature")
-                    getPackageInfo() as? PackageInfo ?: return@forEach
-                }
-
-                if (info.applicationInfo == null) {
-                    Log.w("Application info for $packageName is null, skipping")
-                    return@forEach
-                }
-
-                val queriedAppId =
-                    Reflect.callStaticMethod(
-                        UserHandle::class.java,
-                        "getAppId",
-                        info.applicationInfo?.uid,
-                    ) as? Int ?: return@forEach
-
-                if (appId != queriedAppId) {
-                    Log.i(
-                        "App ID mismatch for package $packageName: expected $appId, got $queriedAppId",
-                    )
-                    return@forEach
-                }
-
-                add(info.wrapped())
-            }
-        }
-    }
-
     override fun notifySettingChange(name: String, type: Int) {
         val identity =
             "${SystemService::class.qualifiedName}.${::notifySettingChange.name}($name, $type)"
@@ -284,8 +222,6 @@ interface SystemServiceClient {
 
     fun queryAppsByUserId(userIds: List<Int>): List<PackageInfoWrapper>
 
-    fun queryAppsByInfo(databaseList: List<ParcelablePackageInfo>): List<PackageInfoWrapper>
-
     fun notifySettingChange(name: String, type: Int)
 
     fun queryUsers(vararg userId: Int) = queryUsers(userId.toList())
@@ -293,9 +229,6 @@ interface SystemServiceClient {
     fun queryUser(userId: Int) = queryUsers(listOf(userId)).firstOrNull()
 
     fun queryApps(vararg userId: Int) = queryAppsByUserId(userId.toList())
-
-    fun queryApps(databaseList: List<DatabasePackageInfo>) =
-        queryAppsByInfo(databaseList.map { ParcelablePackageInfo(it) })
 
     fun notifySettingChange(method: DetectionMethod.SettingsMethod) {
         notifySettingChange(
@@ -316,9 +249,6 @@ private fun SystemServiceClient(service: SystemServiceTransport): SystemServiceC
 
         override fun queryAppsByUserId(userIds: List<Int>) =
             service.openAppsByUserId(userIds).readAll()
-
-        override fun queryAppsByInfo(databaseList: List<ParcelablePackageInfo>) =
-            databaseList.chunked(PackagePageSize).flatMap { service.openAppsByInfo(it).readAll() }
 
         override fun notifySettingChange(name: String, type: Int) =
             service.notifySettingChange(name, type)
@@ -349,16 +279,6 @@ class LocalSystemService(private val context: Context) : SystemServiceClient {
                 Log.Android.e("Failed to query installed packages: ${it.message}", it)
                 emptyList()
             }
-    }
-
-    override fun queryAppsByInfo(
-        databaseList: List<ParcelablePackageInfo>,
-    ): List<PackageInfoWrapper> = databaseList.mapNotNull { entry ->
-        if (entry.userId != currentUserId) return@mapNotNull null
-        runCatching { context.packageManager.getPackageInfo(entry.packageName, 0) }
-            .getOrNull()
-            ?.takeIf { it.applicationInfo?.uid?.rem(100_000) == entry.appId }
-            ?.wrapped()
     }
 
     override fun notifySettingChange(name: String, type: Int) {

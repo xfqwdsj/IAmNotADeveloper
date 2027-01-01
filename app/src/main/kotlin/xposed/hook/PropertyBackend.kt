@@ -1,5 +1,6 @@
 package top.ltfan.notdeveloper.xposed.hook
 
+import android.annotation.SuppressLint
 import io.github.libxposed.api.XposedInterface.Hooker
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Executable
@@ -48,7 +49,7 @@ object JvmPropertyBackend : PropertyBackend {
         val override = overrides[executable.name]
         return Hooker { chain ->
             val key = chain.getArg(0) as String
-            if (isEnabled() && key == propertyKey) {
+            if (key == propertyKey && isEnabled()) {
                 Log.Android.d("${executable.name}($key) reported as $override")
                 override
             } else {
@@ -64,6 +65,8 @@ object JvmPropertyBackend : PropertyBackend {
         overrides: Map<String, Any>,
         isEnabled: () -> Boolean,
     ): Int {
+        // The private framework class is the hook target. Skip it on builds without this class.
+        @SuppressLint("PrivateApi")
         val systemProperties =
             try {
                 Class.forName(SYSTEM_PROPERTIES_CLASS_NAME, false, param.classLoader)

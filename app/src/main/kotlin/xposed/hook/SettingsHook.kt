@@ -62,7 +62,7 @@ class SettingsHook(
                     SettingsConfigurationClient.isEnabled(
                         provider,
                         caller,
-                        uid / 100000,
+                        uid,
                         preferenceKey,
                     )
             // Config changes do not mutate Android's settings/generation. Do not let a managed

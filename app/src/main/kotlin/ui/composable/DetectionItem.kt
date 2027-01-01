@@ -8,13 +8,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -23,80 +22,44 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.ltfan.notdeveloper.R
-import top.ltfan.notdeveloper.configuration.DetectionConfiguration
 import top.ltfan.notdeveloper.data.PackageInfoWrapper
 import top.ltfan.notdeveloper.detection.DetectionMethod
-import top.ltfan.notdeveloper.log.Log
 import top.ltfan.notdeveloper.ui.theme.groupedListItemColors
-import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
+import top.ltfan.notdeveloper.ui.viewmodel.DetectionState
 
 @Composable
-context(viewModel: AppViewModel)
 fun DetectionItem(
     method: DetectionMethod,
-    packageInfo: PackageInfoWrapper? = null,
-    afterChange: (DetectionMethod) -> Unit = {},
-    afterTest: (DetectionMethod, Boolean) -> Unit = { _, _ -> },
-    testTrigger: SharedFlow<DetectionMethod>,
-    enabled: Boolean = true,
+    state: DetectionState,
     modifier: Modifier = Modifier,
+    packageInfo: PackageInfoWrapper? = null,
+    enabled: Boolean = true,
     shapes: ListItemShapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-
-    val repository = viewModel.configuration
+    val context = LocalContext.current
+    val testTrigger = state.globalDetectionTestTrigger
+    val app = remember(packageInfo) { packageInfo?.toDatabaseInfo() }
     val configuration by
-        remember(method, packageInfo) {
-                when (method) {
-                    is DetectionMethod.SettingsMethod ->
-                        repository.observe(method, packageInfo?.toDatabaseInfo())
-                    is DetectionMethod.SystemPropertiesMethod ->
-                        viewModel.propertyConfiguration.observe(method).map { value ->
-                            value?.let { DetectionConfiguration(it, null) }
-                        }
-                }
-            }
-            .collectAsState(null)
+        remember(state, app, method) { state.observe(app, method) }
+            .collectAsStateWithLifecycle(null)
     val global = configuration?.global ?: true
     val override = configuration?.override
     val value = override ?: global
-    var saving by remember(method, packageInfo) { mutableStateOf(false) }
-    var saveFailed by remember(method, packageInfo) { mutableStateOf(false) }
+    val edit = state.saveState(app, method)
+    val saveFailed =
+        edit == DetectionState.Save.Failed &&
+            (method !is DetectionMethod.SystemPropertiesMethod || configuration == null)
     val canEdit =
         enabled &&
-            (method is DetectionMethod.SystemPropertiesMethod || viewModel.isConfigurationReady) &&
+            (method is DetectionMethod.SystemPropertiesMethod || state.isConfigurationReady) &&
             configuration != null &&
-            !saving
-    fun update(next: Boolean?) {
-        saving = true
-        saveFailed = false
-        coroutineScope.launch {
-            try {
-                when (method) {
-                    is DetectionMethod.SettingsMethod ->
-                        if (packageInfo == null) repository.setGlobal(method, next ?: true)
-                        else repository.setOverride(packageInfo.toDatabaseInfo(), method, next)
-                    is DetectionMethod.SystemPropertiesMethod ->
-                        viewModel.propertyConfiguration.set(method, next ?: true)
-                }
-                afterChange(method)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                saveFailed = true
-                Log.Android.e("Failed to save detection configuration", e)
-            } finally {
-                saving = false
-            }
-        }
-    }
+            edit != DetectionState.Save.Saving &&
+            (app == null || state.resetState(app) != DetectionState.Save.Saving)
+    fun update(next: Boolean?) = state.update(app, method, next)
     if (packageInfo != null) {
-        val state =
+        val toggleState =
             when (override) {
                 null -> ToggleableState.Indeterminate
                 true -> ToggleableState.On
@@ -136,11 +99,11 @@ fun DetectionItem(
             modifier =
                 modifier.semantics {
                     role = Role.Checkbox
-                    toggleableState = state
+                    toggleableState = toggleState
                 },
             trailingContent = {
                 TriStateCheckbox(
-                    state = state,
+                    state = toggleState,
                     onClick = null,
                     enabled = canEdit,
                 )
@@ -153,7 +116,7 @@ fun DetectionItem(
 
     var testResult by
         remember(method, packageInfo) {
-            mutableStateOf(method.test(viewModel.application))
+            mutableStateOf(method.test(context))
         }
 
     val description =
@@ -199,8 +162,8 @@ fun DetectionItem(
         testTrigger.collect { tested ->
             if (tested != method) return@collect
             testResult =
-                method.test(viewModel.application).also {
-                    afterTest(method, it)
+                method.test(context).also {
+                    state.afterGlobalDetectionTest(method, it)
                 }
         }
     }

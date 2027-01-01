@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -77,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxBy
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.serialization.Serializable
 import top.ltfan.m3x.backdrop.BackdropEdge
 import top.ltfan.m3x.backdrop.BackdropHost
 import top.ltfan.m3x.backdrop.BackdropLayerHandle
@@ -116,120 +119,128 @@ import top.ltfan.notdeveloper.ui.util.AppWindowInsets
 import top.ltfan.notdeveloper.ui.util.PageBackdropContent
 import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
 
+@Serializable
 object Apps : Main() {
     override val navigationLabel = R.string.label_nav_apps
     override val navigationIcon = R.drawable.apps_24px
+}
 
-    val lazyListState = GroupedLazyListState()
+internal class AppsScreen {
+    private val lazyListState = GroupedLazyListState()
 
-    var showUserFilter by mutableStateOf(false)
-    var showFabMenu by mutableStateOf(false)
-    var showAppListErrorInfoDialog by mutableStateOf(false)
-    var showFilterBottomSheet by mutableStateOf(false)
+    private var showUserFilter by mutableStateOf(false)
+    private var showFabMenu by mutableStateOf(false)
+    private var showAppListErrorInfoDialog by mutableStateOf(false)
+    private var showFilterBottomSheet by mutableStateOf(false)
 
     @Composable
-    override fun AppViewModel.Content() {
-        val transition = rememberTransition(packageInfoConfiguringTransitionState)
-        val navigationTransition =
-            rememberOverlayNavigationTransition(
-                state = packageInfoConfiguringTransitionState,
-                transition = transition,
-                targetState = currentConfiguringPackageInfo,
-                backTarget = null,
-                isVisible = { value, key -> value != null && value == key },
-            )
-        val background = MaterialTheme.colorScheme.background
-        val backdrop = rememberBackdropLayer(background)
+    fun Content(model: AppViewModel) =
+        with(model) {
+            val transition = rememberTransition(packageInfoConfiguringTransitionState)
+            val navigationTransition =
+                rememberOverlayNavigationTransition(
+                    state = packageInfoConfiguringTransitionState,
+                    transition = transition,
+                    targetState = currentConfiguringPackageInfo,
+                    backTarget = null,
+                    isVisible = { value, key -> value != null && value == key },
+                )
+            val background = MaterialTheme.colorScheme.background
+            val backdrop = rememberBackdropLayer(background)
 
-        val snackbarHostState = remember { SnackbarHostState() }
-        val snackbarMessage = stringResource(R.string.message_apps_snackbar_query_failed)
+            val snackbarHostState = remember { SnackbarHostState() }
+            val snackbarMessage = stringResource(R.string.message_apps_snackbar_query_failed)
 
-        BackdropHost(backdrop) {
-            Scaffold(
-                topBar = {
-                    val barBackdrop = rememberBackdropLayer()
-                    val barLayers =
-                        remember(backdrop, barBackdrop) { listOf(backdrop, barBackdrop) }
-                    val barContentBackdrop = rememberStackedBackdropLayer(barLayers)
-                    Box {
-                        Spacer(
-                            Modifier.matchParentSize()
-                                .backdropScrollEdge(
-                                    visible = {
-                                        // Restoring the list position does not dispatch scroll
-                                        // events.
-                                        lazyListState.firstVisibleItemIndex > 0 ||
-                                            lazyListState.firstVisibleItemScrollOffset > 0
-                                    },
-                                    exportedBackdrop = barBackdrop.layer,
-                                    progressive = progressive,
-                                ),
-                        )
-                        BackdropHost(barContentBackdrop) {
-                            Column {
-                                BackdropTopAppBar(
-                                    titleHorizontalAlignment = Alignment.CenterHorizontally,
-                                    title = { Text(stringResource(navigationLabel)) },
-                                    actions = {
-                                        BackdropTopAppBarControl { AppBarActions() }
-                                    },
-                                    windowInsets = AppWindowInsets.only { horizontal + top },
-                                    backdropEnabled = false,
-                                )
-                                FilterBar(barLayers)
+            BackdropHost(backdrop) {
+                Scaffold(
+                    topBar = {
+                        val barBackdrop = rememberBackdropLayer()
+                        val barLayers =
+                            remember(backdrop, barBackdrop) { listOf(backdrop, barBackdrop) }
+                        val barContentBackdrop = rememberStackedBackdropLayer(barLayers)
+                        Box {
+                            Spacer(
+                                Modifier.matchParentSize()
+                                    .backdropScrollEdge(
+                                        visible = {
+                                            // Restoring the list position does not dispatch scroll
+                                            // events.
+                                            lazyListState.firstVisibleItemIndex > 0 ||
+                                                lazyListState.firstVisibleItemScrollOffset > 0
+                                        },
+                                        exportedBackdrop = barBackdrop.layer,
+                                        progressive = progressive,
+                                    ),
+                            )
+                            BackdropHost(barContentBackdrop) {
+                                Column {
+                                    BackdropTopAppBar(
+                                        titleHorizontalAlignment = Alignment.CenterHorizontally,
+                                        title = { Text(stringResource(Apps.navigationLabel)) },
+                                        actions = {
+                                            BackdropTopAppBarControl { AppBarActions() }
+                                        },
+                                        windowInsets = AppWindowInsets.only { horizontal + top },
+                                        backdropEnabled = false,
+                                    )
+                                    FilterBar(barLayers)
+                                }
                             }
                         }
-                    }
-                },
-                floatingActionButton = { Fab() },
-                contentWindowInsets = AppWindowInsets,
-            ) { contentPadding ->
-                val [configuredList, unconfiguredList] = collectAppLists()
+                    },
+                    floatingActionButton = { Fab() },
+                    contentWindowInsets = AppWindowInsets,
+                ) { contentPadding ->
+                    val [configuredList, unconfiguredList] =
+                        appLists.collectAsStateWithLifecycle().value
 
-                PageBackdropContent(backdrop, tonalElevation = 4.dp) {
-                    GroupedLazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = lazyListState,
-                        contentPadding = contentPadding + PaddingValues(vertical = 16.dp),
-                        groupArrangement = Arrangement.spacedBy(16.dp),
+                    PageBackdropContent(backdrop, tonalElevation = 4.dp) {
+                        GroupedLazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            state = lazyListState,
+                            contentPadding = contentPadding + PaddingValues(vertical = 16.dp),
+                            groupArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            appListCard(
+                                list = configuredList,
+                                header = R.string.label_apps_list_header_configured,
+                            )
+                            appListCard(
+                                list = unconfiguredList,
+                                header = R.string.label_apps_list_header_unconfigured,
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isAppListUpdating,
+                        modifier = Modifier.padding(contentPadding),
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
                     ) {
-                        appListCard(
-                            list = configuredList,
-                            header = R.string.label_apps_list_header_configured,
-                        )
-                        appListCard(
-                            list = unconfiguredList,
-                            header = R.string.label_apps_list_header_unconfigured,
-                        )
+                        LinearProgressIndicator()
                     }
+
+                    NoAppsBackground(
+                        contentPadding,
+                        configuredList.isEmpty() && unconfiguredList.isEmpty(),
+                    )
+                    FilterBottomSheet()
                 }
 
-                AnimatedVisibility(
-                    visible = isAppListUpdating,
-                    modifier = Modifier.padding(contentPadding),
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
-                ) {
-                    LinearProgressIndicator()
+                context(transition) {
+                    AppConfiguration(navigationTransition)
                 }
 
-                NoAppsBackground(contentPadding)
-                FilterBottomSheet()
+                OverlaySnackbarHost(snackbarHostState)
             }
 
-            context(transition) {
-                AppConfiguration(navigationTransition)
-            }
-
-            OverlaySnackbarHost(snackbarHostState)
-        }
-
-        LaunchedEffect(appListErrorSnackbarTrigger, snackbarHostState, snackbarMessage) {
-            appListErrorSnackbarTrigger.collect {
-                snackbarHostState.showSnackbar(snackbarMessage)
+            LaunchedEffect(appListErrorSnackbarTrigger, snackbarHostState, snackbarMessage) {
+                appListErrorSnackbarTrigger.collect {
+                    snackbarHostState.showSnackbar(snackbarMessage)
+                }
             }
         }
-    }
 
     @Composable
     context(viewModel: AppViewModel)
@@ -427,7 +438,13 @@ object Apps : Main() {
                             FilterChip(
                                 selected = selected,
                                 onClick = { selectedUser = user },
-                                label = { Text(user.name.getString()) },
+                                label = {
+                                    Text(
+                                        user.name.getString(
+                                            LocalContext.current,
+                                        ),
+                                    )
+                                },
                                 leadingIcon = { UserSelectionCheckmark(selected) },
                                 horizontalArrangement = FilterChipDefaults.horizontalArrangement(),
                                 modifier =
@@ -550,15 +567,13 @@ object Apps : Main() {
 
     @Composable
     context(viewModel: AppViewModel)
-    fun NoAppsBackground(contentPadding: PaddingValues) {
+    fun NoAppsBackground(contentPadding: PaddingValues, empty: Boolean) {
         with(viewModel) {
             val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            val [configuredList, unconfiguredList] = collectAppLists()
-
             AnimatedContent(
                 targetState =
                     AppListState(
-                        isEmpty = configuredList.isEmpty() && unconfiguredList.isEmpty(),
+                        isEmpty = empty,
                         isFiltered = appFilteredMethods.isNotEmpty(),
                     ),
                 transitionSpec = {
@@ -804,11 +819,6 @@ object Apps : Main() {
         }
     }
 
-    context(viewModel: AppViewModel)
-    override fun secondClick() {
-        viewModel.updateAppList()
-    }
-
     @Composable
     fun BoxScope.PointerInjector() {
         Spacer(
@@ -823,24 +833,4 @@ object Apps : Main() {
 
     val PackageInfoWrapper.listKey: String
         get() = "${info.packageName}-${info.applicationInfo?.uid}"
-
-    context(viewModel: AppViewModel)
-    fun Sequence<PackageInfoWrapper>.filtered(filters: Set<AppFilter>) =
-        filters
-            .fold(this) { acc, filter ->
-                with(filter) {
-                    acc.filtered()
-                }
-            }
-            .toList()
-
-    context(viewModel: AppViewModel)
-    fun Collection<PackageInfoWrapper>.sorted(sort: AppSort) =
-        with(sort) {
-            sorted()
-        }
-
-    context(viewModel: AppViewModel)
-    fun Sequence<PackageInfoWrapper>.processed(sort: AppSort, filters: Set<AppFilter>) =
-        filtered(filters).sorted(sort)
 }

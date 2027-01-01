@@ -1,8 +1,11 @@
 package top.ltfan.notdeveloper.xposed.hook
 
 import android.content.ContentProvider
+import android.os.Bundle
 import android.os.IBinder
+import android.os.SharedMemory
 import androidx.core.net.toUri
+import java.nio.ByteOrder
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -11,6 +14,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
+import top.ltfan.notdeveloper.configuration.GenerationExtra
 import top.ltfan.notdeveloper.provider.BundleExtraService
 import top.ltfan.notdeveloper.provider.CallMethodGet
 import top.ltfan.notdeveloper.service.DatabaseServiceInterface
@@ -20,7 +24,21 @@ import top.ltfan.notdeveloper.xposed.Module
 
 /** Reconnect lazily after Binder death. An unavailable database never means 'stop hiding'. */
 internal object SettingsConfigurationClient {
-    private data class Connection(val binder: IBinder, val service: DatabaseServiceInterface)
+    private class Connection(val binder: IBinder, extras: Bundle) {
+        val service = binder.unwrap(DatabaseServiceInterface::class)
+
+        // The buffer stays strongly reachable throughout a read, including Binder death races.
+        @Suppress("DEPRECATION")
+        private val mapped =
+            try {
+                extras.getParcelable<SharedMemory>(GenerationExtra)?.use {
+                    it.mapReadOnly().order(ByteOrder.nativeOrder())
+                }
+            } catch (_: Exception) {
+                null
+            }
+        val cache = mapped?.let { SettingsCache { it.getInt(0) } }
+    }
 
     private val connection = AtomicReference<Connection?>()
     private val lookup = SettingsLookup()
@@ -29,36 +47,49 @@ internal object SettingsConfigurationClient {
     fun isEnabled(
         provider: ContentProvider,
         packageName: String,
-        userId: Int,
-        method: String,
-    ): Boolean = lookup.resolve { read(provider, packageName, userId, method) }
-
-    context(module: Module)
-    private fun read(
-        provider: ContentProvider,
-        packageName: String,
-        userId: Int,
+        uid: Int,
         method: String,
     ): Boolean {
-        var current = connection.get()?.takeIf { it.binder.isBinderAlive }
+        val key = SettingsKey(packageName, uid, method)
+        liveConnection()?.cache?.get(key)?.let {
+            return it
+        }
+        return lookup.resolve { read(provider, key) }
+    }
+
+    private fun liveConnection() = connection.get()?.takeIf { it.binder.isBinderAlive }
+
+    @Synchronized
+    private fun connect(provider: ContentProvider): Connection? {
+        liveConnection()?.let {
+            return it
+        }
+        val extras =
+            provider.context
+                ?.contentResolver
+                ?.call(
+                    "content://0@notdevsettings".toUri(),
+                    CallMethodGet,
+                    null,
+                    null,
+                ) ?: return null
+        val binder = extras.getBinder(BundleExtraService) ?: return null
+        return Connection(binder, extras).also { connection.set(it) }
+    }
+
+    context(module: Module)
+    private fun read(provider: ContentProvider, key: SettingsKey): Boolean {
+        var current = liveConnection()
         return try {
-            if (current == null) {
-                val context = provider.context ?: return true
-                // The module is installed in the owner user; secondary-user configuration is
-                // addressed by the explicit userId argument rather than another database copy.
-                val binder =
-                    context.contentResolver
-                        .call(
-                            "content://0@notdevsettings".toUri(),
-                            CallMethodGet,
-                            null,
-                            null,
-                        )
-                        ?.getBinder(BundleExtraService) ?: return true
-                current = Connection(binder, binder.unwrap(DatabaseServiceInterface::class))
-                connection.set(current)
-            }
-            current.service.resolveDetection(packageName, userId, method)
+            val active = current ?: connect(provider)?.also { current = it } ?: return true
+            fun query() =
+                active.service.resolveDetection(
+                    key.packageName,
+                    key.uid / 100000,
+                    key.uid % 100000,
+                    key.method,
+                )
+            active.cache?.resolve(key, ::query) ?: query()
         } catch (e: Exception) {
             connection.compareAndSet(current, null)
             Log.e("Cannot read settings configuration; keeping the setting hidden", e)

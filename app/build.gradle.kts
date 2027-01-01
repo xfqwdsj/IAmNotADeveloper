@@ -115,7 +115,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.cbor)
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.viewmodel)
-    implementation(libs.lifecycle.viewmodelNav3)
+    implementation(libs.lifecycle.runtimeCompose)
     implementation(libs.splashscreen)
     implementation(libs.activity)
     implementation(libs.navigation.runtime)

@@ -6,14 +6,11 @@ import androidx.compose.ui.res.stringResource
 import top.ltfan.m3x.compose.foundation.GroupedLazyListScope
 import top.ltfan.m3x.material.segmentedListGroup
 import top.ltfan.notdeveloper.detection.DetectionCategory
-import top.ltfan.notdeveloper.detection.DetectionMethod
-import top.ltfan.notdeveloper.ui.viewmodel.AppViewModel
+import top.ltfan.notdeveloper.ui.viewmodel.DetectionState
 
-context(viewModel: AppViewModel)
 fun GroupedLazyListScope.categoryCards(
+    state: DetectionState,
     groups: List<DetectionCategory>,
-    afterChange: (DetectionMethod) -> Unit,
-    afterTest: (DetectionMethod, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     groups.forEach { category ->
@@ -28,9 +25,7 @@ fun GroupedLazyListScope.categoryCards(
             ) { method, shapes ->
                 DetectionItem(
                     method = method,
-                    afterChange = afterChange,
-                    afterTest = afterTest,
-                    testTrigger = viewModel.globalDetectionTestTrigger,
+                    state = state,
                     modifier = modifier,
                     shapes = shapes,
                 )

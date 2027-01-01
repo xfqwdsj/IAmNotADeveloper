@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import top.ltfan.notdeveloper.database.EFFECTIVE_DETECTION_QUERY
+import top.ltfan.notdeveloper.database.REPLACE_STALE_INSTALL
 
 /**
  * Runs the exact Room resolution SQL against SQLite, including persisted force and user scoping.
@@ -91,6 +92,30 @@ class ConfigurationPolicyTest {
     }
 
     @Test
+    fun reinstalledAppInheritsGlobalInsteadOfPreviousInstall() {
+        setOverride(0, false)
+        assertTrue(resolve(0, appId = 10002))
+    }
+
+    @Test
+    fun writingNewInstallRemovesOldSiblingsButNotAnotherUser() {
+        setOverride(0, false)
+        setOverride(10, false)
+        fun clean(app: Int) =
+            execute(
+                REPLACE_STALE_INSTALL.replace(":packageName", "'example.app'")
+                    .replace(":userId", "0")
+                    .replace(":appId", "$app"),
+            )
+        clean(10001)
+        assertFalse(resolve(0))
+        clean(10002)
+        execute("INSERT INTO PackageInfo VALUES ('example.app', 0, 10002)")
+        assertTrue(resolve(0, appId = 10002))
+        assertFalse(resolve(10))
+    }
+
+    @Test
     fun emptyDatabaseDefaultsToHiding() {
         assertTrue(resolve(0))
     }
@@ -119,11 +144,12 @@ class ConfigurationPolicyTest {
             )
     }
 
-    private fun resolve(user: Int, method: String = "adb_enabled"): Boolean {
+    private fun resolve(user: Int, method: String = "adb_enabled", appId: Int = 10001): Boolean {
         val sql =
             EFFECTIVE_DETECTION_QUERY.replace(":methodName", "'$method'")
                 .replace(":packageName", "'example.app'")
                 .replace(":userId", "$user")
+                .replace(":appId", "$appId")
         return db.createStatement().use { statement ->
             statement.executeQuery(sql).use {
                 it.next()

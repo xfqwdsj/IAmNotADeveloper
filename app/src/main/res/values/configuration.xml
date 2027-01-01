@@ -8,4 +8,6 @@
     <string name="configuration_system_core">This app runs with a system identity. It continues to read the original settings so system features can work normally.</string>
     <string name="configuration_save_failed">Save failed. Please try again.</string>
     <string name="configuration_properties_unavailable">Connect the module framework to edit property switches.</string>
+    <string name="storage_read_failed">Cannot read saved settings.</string>
+    <string name="storage_retry">Retry</string>
 </resources>

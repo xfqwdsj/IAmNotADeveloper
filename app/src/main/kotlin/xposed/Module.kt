@@ -1,6 +1,7 @@
 package top.ltfan.notdeveloper.xposed
 
 import android.content.SharedPreferences
+import android.os.SystemClock
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import top.ltfan.notdeveloper.detection.DetectionMethod
@@ -17,16 +18,24 @@ import top.ltfan.notdeveloper.xposed.hook.installSystemHooks
  * [top.ltfan.notdeveloper.ModuleService]).
  */
 class Module : XposedModule() {
-    /**
-     * Property preferences shared with the module app; the framework keeps this instance in sync
-     * with what the module app writes. A `null` value means the framework delivers no remote
-     * preferences, which keeps the property hooks enabled. SettingsProvider uses the database.
-     */
-    internal val preferences: SharedPreferences? by lazy {
-        try {
-            getRemotePreferences(RemotePreferencesGroup)
+    @Volatile private var loaded: SharedPreferences? = null
+    @Volatile private var retryAt = 0L
+
+    internal val preferences: SharedPreferences?
+        get() = loaded ?: if (SystemClock.elapsedRealtime() < retryAt) null else loadPreferences()
+
+    @Synchronized
+    private fun loadPreferences(): SharedPreferences? {
+        loaded?.let {
+            return it
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now < retryAt) return null
+        retryAt = now + 5000
+        return try {
+            getRemotePreferences(RemotePreferencesGroup).also { loaded = it }
         } catch (e: Exception) {
-            Log.e("remote preferences are unavailable, every hook stays enabled", e)
+            Log.e("Remote preferences unavailable, will retry on a later read", e)
             null
         }
     }

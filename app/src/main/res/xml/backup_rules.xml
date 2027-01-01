@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-   <include domain="sharedpref" path="."/>
+    <include domain="file" path="datastore/ui_settings" />
+    <include domain="file" path="datastore/app_list_settings" />
+    <include domain="database" path="module_configuration.db" requireFlags="deviceToDeviceTransfer" />
 </full-backup-content>
